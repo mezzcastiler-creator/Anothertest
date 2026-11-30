@@ -121,6 +121,9 @@ export function App() {
 
   return (
     <>
+      <a className="skip" href="#about" onClick={(e) => (e.preventDefault(), go("about"), document.getElementById("about-title")?.focus())}>
+        Skip to content
+      </a>
       <canvas ref={canvas} className="gl" aria-hidden="true" />
       <div className="backdrop" aria-hidden="true" />
       <Pins ref={pins} />

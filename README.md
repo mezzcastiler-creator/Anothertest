@@ -77,9 +77,13 @@ so it lingers on each shot. Moving copy around therefore never breaks the timing
 
 ## Deploying (free)
 
-- **GitHub Pages**: `.github/workflows/deploy.yml` builds and publishes on every push to `main`. Turn it on once under
-  Settings → Pages → Source: "GitHub Actions". The build uses relative paths, so it works under
+- **GitHub Pages** (live at https://mezzcastiler-creator.github.io/Anothertest/): `.github/workflows/deploy.yml` builds
+  and publishes on every push to `main`, or by hand from the Actions tab ("Run workflow"). Pages only accepts deploys
+  from the branch its `github-pages` environment allows, which is the repository's default branch: keep the default
+  branch set to `main` (Settings → General → Default branch). The build uses relative paths, so it works under any
   `https://<user>.github.io/<repo>/`.
+- **Link previews** use `public/og.jpg` and the full addresses in `index.html` (`og:url`, `og:image`); update both if
+  the site moves to another address.
 - **Netlify / Cloudflare Pages** (free tiers): build command `npm run build`, publish directory `dist`.
 
 This project is separate from the existing portfolio at https://mezzaninportfolio.netlify.app/, which it does not

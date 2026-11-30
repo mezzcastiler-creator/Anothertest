@@ -26,6 +26,10 @@ export interface Shot {
   lift: number;
   fit: number;
   roll?: number;
+  /** a point (world) to centre in the gap the page's copy leaves for it (see Rig.gap): the lobby's wordmark,
+      and how tall the thing standing there is (world units), so the camera can step back if it would not fit */
+  frame?: [number, number, number];
+  frameH?: number;
   level: number;
 }
 
@@ -34,7 +38,7 @@ const E = HOLE;
 
 /** In order along the path. Shots with a name are anchors (DOM blocks carry data-shot="name"). */
 export const SHOTS: Shot[] = [
-  { name: "lobby", pos: [0, 1.6, 21.5], target: [0, 2.95, 0], fov: 40, sx: 0, sy: 0.0, lift: 0.06, fit: 1, level: 0 },
+  { name: "lobby", pos: [0, 1.6, 21.5], target: [0, 2.95, 0], fov: 40, sx: 0, sy: 0.0, lift: 0.06, fit: 1, frame: [0, 1.2, 0], frameH: 2.6, level: 0 },
   { pos: [0.6, 5.2, 4.4], target: [6, 8.5, 0], fov: 44, sx: 0, sy: 0, lift: 0, fit: 0.4, level: 0 },
   { name: "about", pos: [-2.6, Y[1] + 2.15, 1.7], target: [E + 4.6, Y[1] + 2.45, 0], fov: 37, sx: 0.2, sy: 0.02, lift: 0.04, fit: 0.75, level: 1 },
   { pos: [0, Y[1] + 8, 2.5], target: [0, Y[2] + 0.5, -8], fov: 44, sx: 0, sy: 0, lift: 0, fit: 0.3, level: 1 },
@@ -93,6 +97,8 @@ export class Rig {
   readonly target = new THREE.Vector3();
   readonly pointer = { x: 0, y: 0, sx: 0, sy: 0 };
   intro = 0; // 1: the opening shot, 0: the path
+  /** the free space between the lobby's headline and its copy: its middle and its height, as shares of the screen's height */
+  gap: { c: number; h: number } | null = null;
   calm = false;
   level = 0;
   private clock = 0;
@@ -141,6 +147,8 @@ export class Rig {
     let lift = lerp(a.lift, b.lift, e);
     let fit = lerp(a.fit, b.fit, e);
     let roll = lerp(a.roll ?? 0, b.roll ?? 0, e);
+    const frameW = (a.frame ? 1 - e : 0) + (b.frame ? e : 0);
+    const frameAt = (a.frame ?? b.frame) as [number, number, number] | undefined;
     this.level = f < 0.5 ? a.level : b.level;
 
     if (this.intro > 0) {
@@ -183,10 +191,39 @@ export class Rig {
     camera.fov = fov;
     camera.aspect = aspect;
     const shiftX = aspect < 1 ? 0 : sx;
-    const shiftY = aspect < 1 ? lift : sy; // upright: the shot sits in a window centred on the screen
+    let shiftY = aspect < 1 ? lift : sy; // upright: the shot sits in a window centred on the screen
+    // the wordmark goes in the middle of the room the copy leaves it, whatever the shape of the screen
+    if (frameW > 0 && frameAt && this.gap !== null) {
+      const weight = frameW * (1 - this.intro);
+      const fh = (a.frame ? a.frameH : b.frameH) ?? 2;
+      camera.clearViewOffset();
+      camera.updateProjectionMatrix();
+      // too tall for the room it has: step back along the line of sight (at most 1.6 times as far)
+      const tall = this.screenHeightOf(camera, frameAt, fh);
+      const room = this.gap.h * 0.72;
+      if (tall > room) {
+        const k = 1 + (Math.min(1.6, tall / room) - 1) * weight;
+        this.p.sub(this.q).multiplyScalar(k).add(this.q);
+        camera.position.copy(this.p);
+        camera.lookAt(this.q);
+        if (roll) camera.rotateZ(roll);
+        camera.updateMatrixWorld();
+      }
+      this.iP.set(...frameAt).project(camera);
+      const natural = 0.5 - this.iP.y / 2; // where it falls with no shift, from the top (0…1)
+      shiftY = lerp(shiftY, natural - this.gap.c, weight);
+    }
     camera.setViewOffset(w, h, -shiftX * w, shiftY * h, w, h);
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
+  }
+
+  /** How much of the screen's height an upright thing `h` tall, centred on `at`, takes up (no lens shift). */
+  private screenHeightOf(camera: THREE.PerspectiveCamera, at: [number, number, number], h: number) {
+    camera.updateMatrixWorld();
+    const top = this.iT.set(at[0], at[1] + h / 2, at[2]).project(camera).y;
+    const bottom = this.iT.set(at[0], at[1] - h / 2, at[2]).project(camera).y;
+    return Math.abs(top - bottom) / 2;
   }
 
   /** Frame each archive plate: the camera stands off its face, a little to the side and above. */

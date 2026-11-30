@@ -75,7 +75,7 @@ export function About() {
         <Eyebrow level="M" name="Mezzanine">
           The person behind the work
         </Eyebrow>
-        <h2 className="title" id="about-title">
+        <h2 className="title" id="about-title" tabIndex={-1}>
           A steady hand <em>behind the scenes.</em>
         </h2>
         <p className="lede">{PROFILE.intro}</p>

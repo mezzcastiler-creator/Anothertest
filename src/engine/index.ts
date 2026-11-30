@@ -217,6 +217,13 @@ export async function createEngine(o: EngineOptions): Promise<Engine | null> {
     mirror.setSize(size.x, size.y);
     air.dustMat.uniforms.uScale.value = renderer.getPixelRatio();
   }
+  // the lobby leaves a band of free space between its headline and its copy: the wordmark is framed in it
+  function measureGap() {
+    const top = document.querySelector<HTMLElement>(".lobby__top"), bottom = document.querySelector<HTMLElement>(".lobby__bottom");
+    if (!top || !bottom || !H) return;
+    const a = top.offsetTop + top.offsetHeight, b = bottom.offsetTop;
+    rig.gap = { c: (a + b) / 2 / H, h: Math.max(0.05, (b - a) / H) };
+  }
   function resize() {
     const w = o.canvas.clientWidth || innerWidth, h = o.canvas.clientHeight || innerHeight;
     if (w === W && h === H) return;
@@ -224,10 +231,14 @@ export async function createEngine(o: EngineOptions): Promise<Engine | null> {
     H = h;
     fitPixels();
     scroll.measure();
+    measureGap();
   }
   resize();
   addEventListener("resize", resize, { signal });
-  const ro = new ResizeObserver(() => scroll.measure());
+  const ro = new ResizeObserver(() => {
+    scroll.measure();
+    measureGap();
+  });
   ro.observe(document.body);
   signal.addEventListener("abort", () => ro.disconnect());
 
