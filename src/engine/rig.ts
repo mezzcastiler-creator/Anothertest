@@ -34,7 +34,7 @@ const E = HOLE;
 
 /** In order along the path. Shots with a name are anchors (DOM blocks carry data-shot="name"). */
 export const SHOTS: Shot[] = [
-  { name: "lobby", pos: [0, 1.5, 21.5], target: [0, 2.35, 0], fov: 40, sx: 0, sy: 0.0, lift: 0.06, fit: 1, level: 0 },
+  { name: "lobby", pos: [0, 1.6, 21.5], target: [0, 2.95, 0], fov: 40, sx: 0, sy: 0.0, lift: 0.06, fit: 1, level: 0 },
   { pos: [0.6, 5.2, 4.4], target: [6, 8.5, 0], fov: 44, sx: 0, sy: 0, lift: 0, fit: 0.4, level: 0 },
   { name: "about", pos: [-2.6, Y[1] + 2.15, 1.7], target: [E + 4.6, Y[1] + 2.45, 0], fov: 37, sx: 0.2, sy: 0.02, lift: 0.04, fit: 0.75, level: 1 },
   { pos: [0, Y[1] + 8, 2.5], target: [0, Y[2] + 0.5, -8], fov: 44, sx: 0, sy: 0, lift: 0, fit: 0.3, level: 1 },

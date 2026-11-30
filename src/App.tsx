@@ -80,6 +80,25 @@ export function App() {
     return () => io.disconnect();
   }, []);
 
+  // without the 3D layer, the floor indicator follows whichever floor fills the middle of the window
+  useEffect(() => {
+    if (gl !== "off") return;
+    const io = new IntersectionObserver(
+      (entries) =>
+        entries.forEach((e) => {
+          if (!e.isIntersecting) return;
+          const i = LEVELS.findIndex((l) => l.id === e.target.id);
+          if (i >= 0) setLevel(i);
+        }),
+      { rootMargin: "-45% 0px -45% 0px" },
+    );
+    LEVELS.forEach((l) => {
+      const el = document.getElementById(l.id);
+      if (el) io.observe(el);
+    });
+    return () => io.disconnect();
+  }, [gl]);
+
   const go = useCallback(
     (id: string) => {
       const shot = FLOOR_SHOT[id] ?? id;

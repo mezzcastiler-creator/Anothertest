@@ -36,7 +36,7 @@ export function buildAtmosphere(maxDust: number) {
         float ang = atan(vW.z, vW.x);
         float streak = mzNoise(vec3(ang * 3.0, vW.y * 0.05 - uTime * 0.04, 1.7)) * 0.7 + mzNoise(vec3(ang * 9.0, vW.y * 0.12, uTime * 0.05)) * 0.3;
         float h = vW.y;
-        float fall = smoothstep(-1.0, 6.0, h) * exp(-h * 0.018);        // brightest low, where it lands
+        float fall = smoothstep(4.0, 16.0, h) * exp(-h * 0.02);         // brightest just above the wordmark, gone at the floor
         float near = smoothstep(2.0, 9.0, distance(uCam, vW));          // never a veil in front of the lens
         float a = through * (0.35 + 0.65 * streak) * fall * near * uAmount * 0.075;
         gl_FragColor = vec4(vec3(1.0, 0.95, 0.86) * a, 1.0);

@@ -17,11 +17,15 @@ export function Preloader({ progress, ready, reduced, onOpen }: Props) {
   const [open, setOpen] = useState(false);
   const [gone, setGone] = useState(false);
   const target = useRef(0);
-  const started = useRef(performance.now());
+  const started = useRef(0);
   const opened = useRef(false);
-  target.current = ready ? 1 : Math.min(0.96, progress);
 
   useEffect(() => {
+    target.current = ready ? 1 : Math.min(0.96, progress);
+  }, [ready, progress]);
+
+  useEffect(() => {
+    started.current = performance.now();
     let raf = 0;
     const step = () => {
       setShown((s) => {
