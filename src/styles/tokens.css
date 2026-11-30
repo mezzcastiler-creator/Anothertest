@@ -1,0 +1,28 @@
+/* The MEZZANIN identity, taken from the existing portfolio: warm near-black,
+   paper cream, one lime accent; Bricolage Grotesque for display, Instrument
+   Serif italic for the accent word, Instrument Sans for text, DM Mono for labels. */
+:root {
+  --bg: #0d0b09;
+  --bg2: #15120e;
+  --card: #1a1611;
+  --ink: #f4efe4;
+  --muted: #aaa193;
+  --faint: rgba(244, 239, 228, 0.13);
+  --whisper: rgba(244, 239, 228, 0.38);
+  --lime: #c8ff42;
+  --lime-dim: rgba(200, 255, 66, 0.16);
+  --shade: rgba(13, 11, 9, 0.82);
+  --shade-soft: rgba(13, 11, 9, 0.45);
+  --shade-none: rgba(13, 11, 9, 0);
+
+  --display: "Bricolage Grotesque", "Arial Black", Arial, sans-serif;
+  --serif: "Instrument Serif", Georgia, serif;
+  --sans: "Instrument Sans", system-ui, Arial, sans-serif;
+  --mono: "DM Mono", ui-monospace, monospace;
+
+  --gutter: clamp(18px, 4.2vw, 64px);
+  --nav-h: 76px;
+  --col: min(34rem, 44vw);
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --radius: 22px;
+}
