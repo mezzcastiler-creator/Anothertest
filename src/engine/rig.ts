@@ -39,9 +39,12 @@ const E = HOLE;
 /** In order along the path. Shots with a name are anchors (DOM blocks carry data-shot="name"). */
 export const SHOTS: Shot[] = [
   { name: "lobby", pos: [0, 1.6, 21.5], target: [0, 2.95, 0], fov: 40, sx: 0, sy: 0.0, lift: 0.06, fit: 1, frame: [0, 1.2, 0], frameH: 2.6, level: 0 },
-  { pos: [0.6, 5.2, 4.4], target: [6, 8.5, 0], fov: 44, sx: 0, sy: 0, lift: 0, fit: 0.4, level: 0 },
+  // (between floors the camera cranes up through the opening on a gentle arc, the lens a little wider and tilted,
+  //  looking up at the coffers of the floor above before it turns to that floor's set piece)
+  { pos: [0.6, 5.2, 4.4], target: [6, 8.8, 0], fov: 46, sx: 0, sy: 0, lift: 0, fit: 0.4, roll: 0.03, level: 0 },
   { name: "about", pos: [-2.6, Y[1] + 2.15, 1.7], target: [E + 4.6, Y[1] + 2.45, 0], fov: 37, sx: 0.2, sy: 0.02, lift: 0.04, fit: 0.75, level: 1 },
-  { pos: [0, Y[1] + 8, 2.5], target: [0, Y[2] + 0.5, -8], fov: 44, sx: 0, sy: 0, lift: 0, fit: 0.3, level: 1 },
+  { pos: [2.2, Y[1] + 5.6, 2.8], target: [4, Y[2] - 0.4, -4], fov: 48, sx: 0, sy: 0, lift: 0, fit: 0.3, roll: -0.04, level: 1 },
+  { pos: [0.8, Y[2] + 0.9, 4.6], target: [-1, Y[2] + 2.2, -10], fov: 46, sx: 0.05, sy: 0, lift: 0, fit: 0.4, roll: 0.02, level: 2 },
   { name: "work", pos: [-1.6, Y[2] + 3.0, 6.6], target: [-1.2, Y[2] + 2.3, -E - 3], fov: 44, sx: 0.21, sy: 0.02, lift: 0.04, fit: 0.9, level: 2 },
   // the five plates: positions are filled in from the archive's own layout (see framePlates)
   { name: "work-0", pos: [0, 0, 0], target: [0, 0, 0], fov: 36, sx: 0.17, sy: 0, lift: 0.04, fit: 0.65, level: 2 },
@@ -50,14 +53,17 @@ export const SHOTS: Shot[] = [
   { name: "work-3", pos: [0, 0, 0], target: [0, 0, 0], fov: 36, sx: 0.17, sy: 0, lift: 0.04, fit: 0.65, level: 2 },
   { name: "work-4", pos: [0, 0, 0], target: [0, 0, 0], fov: 38, sx: 0.15, sy: 0, lift: 0.04, fit: 0.75, level: 2 },
   { name: "collabs", pos: [2.2, Y[2] + 4.4, 5.4], target: [-0.6, Y[2] + 2.0, -E - 3], fov: 46, sx: 0, sy: 0.24, lift: 0.04, fit: 0.9, level: 2 },
-  { pos: [0, Y[2] + 8.5, 0.5], target: [-8, Y[3] + 1, 0], fov: 44, sx: 0, sy: 0, lift: 0, fit: 0.3, level: 2 },
+  { pos: [2.5, Y[2] + 6.6, -1.5], target: [-3, Y[3] - 0.8, 2], fov: 48, sx: 0, sy: 0, lift: 0, fit: 0.3, roll: 0.04, level: 2 },
+  { pos: [3, Y[3] + 1.3, -0.8], target: [-10, Y[3] + 2.6, 0], fov: 44, sx: 0.06, sy: 0, lift: 0, fit: 0.4, roll: -0.015, level: 3 },
   { name: "capabilities", pos: [4.2, Y[3] + 3.3, 0.6], target: [-E - 4.8, Y[3] + 2.9, 0.2], fov: 40, sx: 0.23, sy: 0.02, lift: 0.04, fit: 0.85, level: 3 },
-  { pos: [0, Y[3] + 7.5, 0], target: [0, Y[4] + 1, 9], fov: 46, sx: 0, sy: 0, lift: 0, fit: 0.3, level: 3 },
+  { pos: [-2.4, Y[3] + 6.3, -2], target: [2, Y[4] - 0.8, 4], fov: 48, sx: 0, sy: 0, lift: 0, fit: 0.3, roll: -0.04, level: 3 },
+  { pos: [-0.8, Y[4] + 1.5, -3.6], target: [0, Y[4] + 2.6, 10], fov: 47, sx: 0, sy: 0.05, lift: 0, fit: 0.4, roll: 0.015, level: 4 },
   { name: "workflow", pos: [0, Y[4] + 3.2, -3.4], target: [0, Y[4] + 2.25, E + 4.6], fov: 47, sx: 0, sy: 0.17, lift: 0.04, fit: 1, level: 4 },
-  { pos: [0, Y[4] + 7.5, 0], target: [8, Y[5] + 1, 0], fov: 46, sx: 0, sy: 0, lift: 0, fit: 0.3, level: 4 },
+  { pos: [2.2, Y[4] + 6.5, 1.8], target: [6, Y[5] - 0.8, -2], fov: 48, sx: 0, sy: 0, lift: 0, fit: 0.3, roll: 0.04, level: 4 },
+  { pos: [-1.6, Y[5] + 1.7, -2.2], target: [11, Y[5] + 2, 0], fov: 44, sx: 0.06, sy: 0, lift: 0, fit: 0.4, roll: -0.015, level: 5 },
   { name: "records", pos: [-3.4, Y[5] + 2.9, -0.4], target: [E + 5, Y[5] + 1.5, 0.6], fov: 42, sx: 0.17, sy: 0.04, lift: 0.04, fit: 0.85, level: 5 },
-  { pos: [0, Y[5] + 8.5, -0.5], target: [0, Y[6] + 4, -6], fov: 46, sx: 0, sy: 0, lift: 0, fit: 0.3, level: 5 },
-  { pos: [0, Y[6] + 1.8, 3.6], target: [0, Y[6] + 5, -4], fov: 48, sx: 0, sy: 0, lift: 0, fit: 0.4, level: 6 },
+  { pos: [-1.8, Y[5] + 7.6, -0.5], target: [0, Y[6] + 4, -6], fov: 48, sx: 0, sy: 0, lift: 0, fit: 0.3, roll: -0.035, level: 5 },
+  { pos: [0, Y[6] + 1.9, 3.6], target: [0, Y[6] + 5.2, -4], fov: 50, sx: 0, sy: 0, lift: 0, fit: 0.4, roll: 0.02, level: 6 },
   { name: "contact", pos: [0, Y[6] + 2.8, 15.5], target: [0, Y[6] + 5.6, 0], fov: 46, sx: 0, sy: 0.2, lift: 0.04, fit: 0.45, level: 6 },
 ];
 

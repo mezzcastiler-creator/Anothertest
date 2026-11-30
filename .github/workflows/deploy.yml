@@ -1,11 +1,14 @@
 # Builds the site and publishes it on GitHub Pages (free for public repositories).
-# Runs on every push to main, or by hand from the Actions tab. To turn it on once:
-# repository Settings → Pages → Build and deployment → Source: "GitHub Actions".
+#
+# Pages only accepts deploys from the branch its `github-pages` environment allows, which is the repository's
+# default branch. So every push to `main` or to the working branch is built (a check that the site still builds),
+# and the one on whichever of them is the default branch is published. Switching the default branch later
+# (Settings → General) needs no change here. It can also be run by hand from the Actions tab.
 name: Deploy to GitHub Pages
 
 on:
   push:
-    branches: [main]
+    branches: [main, claude/eager-bell-t60bkd]
   workflow_dispatch:
 
 permissions:
@@ -14,7 +17,7 @@ permissions:
   id-token: write
 
 concurrency:
-  group: pages
+  group: pages-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -27,12 +30,14 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - run: npm run lint
       - run: npm run build
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
   deploy:
     needs: build
+    if: github.ref_name == github.event.repository.default_branch
     runs-on: ubuntu-latest
     environment:
       name: github-pages

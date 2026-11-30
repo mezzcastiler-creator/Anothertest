@@ -65,8 +65,8 @@ export class Post {
       if (any(isnan(c))) c = vec3(0.0);
       c = clamp(c, 0.0, 32.0);
       float l = max(c.r, max(c.g, c.b));
-      float k = smoothstep(0.82, 1.7, l);
-      gl_FragColor = vec4(c * k + c * 0.04, 1.0);
+      float k = smoothstep(1.15, 2.6, l);   // lights and lines, not lit surfaces
+      gl_FragColor = vec4(c * k + c * 0.012, 1.0);
     }`);
     this.smaller = pass(`void main() { gl_FragColor = vec4(four(vec2(1.0)), 1.0); }`);
     this.larger = pass(
@@ -86,7 +86,7 @@ export class Post {
         uGrain: { value: 0.03 },
         uRush: { value: 0 },
         uAspect: { value: 1 },
-        uVignette: { value: 0.45 },
+        uVignette: { value: 0.24 },
       },
       vertexShader: SCREEN_VERT,
       depthTest: false,
@@ -130,7 +130,7 @@ export class Post {
       this.sceneRT.samples = tier.samples;
       this.sceneRT.dispose();
     }
-    this.composite.uniforms.uGrain.value = tier.grain ? 0.032 : 0;
+    this.composite.uniforms.uGrain.value = tier.grain ? 0.02 : 0;
   }
 
   setSize(w: number, h: number) {
@@ -176,7 +176,7 @@ export class Post {
         acc = this.up[i];
       }
       u.tBloom.value = acc.texture;
-      u.uBloom.value = 0.2;
+      u.uBloom.value = 0.26;
     } else {
       u.tBloom.value = this.down[0].texture;
       u.uBloom.value = 0;

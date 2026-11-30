@@ -39,7 +39,7 @@ export function buildAtmosphere(maxDust: number) {
         float fall = smoothstep(4.0, 16.0, h) * exp(-h * 0.02);         // brightest just above the wordmark, gone at the floor
         float near = smoothstep(2.0, 9.0, distance(uCam, vW));          // never a veil in front of the lens
         float a = through * (0.35 + 0.65 * streak) * fall * near * uAmount * 0.075;
-        gl_FragColor = vec4(vec3(1.0, 0.95, 0.86) * a, 1.0);
+        gl_FragColor = vec4(vec3(1.0, 0.9, 0.72) * a, 1.0);
       }`,
   });
   const shaft = new THREE.Mesh(new THREE.CylinderGeometry(HOLE * 0.62, HOLE * 0.72, 96, 64, 1, true), shaftMat);
@@ -66,7 +66,7 @@ export function buildAtmosphere(maxDust: number) {
         float edge = smoothstep(${(HOLE).toFixed(1)}, ${(HOLE - 2.2).toFixed(1)}, max(abs(vW.x), abs(vW.z)));
         float dy = abs(uCam.y - vW.y);
         float seen = smoothstep(0.4, 3.0, dy) * (1.0 - smoothstep(10.0, 26.0, dy));   // passed through, not smeared over the lens
-        float a = cloud * edge * seen * uAmount * 0.16;
+        float a = cloud * edge * seen * uAmount * 0.085;
         gl_FragColor = vec4(vec3(0.96, 0.92, 0.84) * a, 1.0);
       }`,
   });
@@ -139,14 +139,14 @@ export function buildAtmosphere(maxDust: number) {
         gl_Position = projectionMatrix * mv;
         gl_PointSize = clamp(uScale * (0.8 + seed.w * 2.2) * 9.0 / max(d, 0.5), 1.0, uScale * 7.0);
         vA = (0.3 + 0.7 * seed.x) * smoothstep(0.6, 3.0, d) * (1.0 - smoothstep(26.0, 44.0, d));
-        vLime = step(0.93, seed.y);
+        vLime = step(0.97, seed.y);
       }`,
     fragmentShader: /* glsl */ `
       uniform float uAmount; varying float vA; varying float vLime;
       void main() {
         float r = length(gl_PointCoord - 0.5) * 2.0;
         float a = smoothstep(1.0, 0.0, r) * vA * uAmount;
-        vec3 c = mix(vec3(1.0, 0.92, 0.78), vec3(0.78, 1.0, 0.26) * 1.6, vLime);
+        vec3 c = mix(vec3(1.0, 0.86, 0.6), vec3(0.78, 1.0, 0.26) * 1.4, vLime);
         gl_FragColor = vec4(c * a * 0.55, 1.0);
       }`,
   });
@@ -160,4 +160,94 @@ export function buildAtmosphere(maxDust: number) {
   }
 
   return { group, shared, shaftMat, hazeMat, groundMat, dustMat, setDust, shaft };
+}
+
+/* ---- Gallery light: fixtures on the ceilings and the beams they throw through the dusty air ---- */
+
+export interface BeamSpec {
+  from: THREE.Vector3; // the fixture, on a ceiling
+  to: THREE.Vector3; // where the beam lands
+  radius: number; // its width where it lands
+  color: THREE.ColorRepresentation;
+  floor: number; // which floor it lights (its reveal follows that floor)
+}
+
+export function buildBeams(specs: BeamSpec[], bronze: THREE.Material) {
+  const group = new THREE.Group();
+  const geo = new THREE.CylinderGeometry(1, 1, 1, 40, 1, true);
+  geo.translate(0, -0.5, 0); // from the fixture (y = 0) downwards to y = -1
+  const fixtureGeo = new THREE.CylinderGeometry(0.11, 0.15, 0.3, 20);
+  const lens = new THREE.CircleGeometry(0.1, 20).rotateX(Math.PI / 2);
+  const beams = specs.map((s) => {
+    const mat = new THREE.ShaderMaterial({
+      ...ADD,
+      side: THREE.DoubleSide,
+      uniforms: { uColor: { value: new THREE.Color(s.color) }, uAmount: { value: 0 }, uTime: { value: 0 }, uCam: { value: new THREE.Vector3() } },
+      vertexShader: /* glsl */ `
+        uniform float uTop, uBottom;
+        varying vec3 vW; varying vec3 vN; varying float vV;
+        void main() {
+          vV = -position.y;   // 0 at the fixture, 1 where it lands
+          vec4 w = modelMatrix * vec4(position, 1.0);
+          vW = w.xyz; vN = normalize(mat3(modelMatrix) * normal);
+          gl_Position = projectionMatrix * viewMatrix * w;
+        }`,
+      fragmentShader: /* glsl */ `
+        #define MZ_OCTAVES 2
+        uniform vec3 uColor, uCam; uniform float uAmount, uTime;
+        varying vec3 vW; varying vec3 vN; varying float vV;
+        ${NOISE}
+        void main() {
+          vec3 v = normalize(uCam - vW);
+          float through = pow(abs(dot(normalize(vN), v)), 1.3);
+          float along = smoothstep(0.0, 0.08, vV) * (1.0 - smoothstep(0.75, 1.0, vV)) * (1.0 - 0.55 * vV);
+          float motes = 0.7 + 0.3 * mzNoise(vW * 1.4 + vec3(0.0, -uTime * 0.15, 0.0));
+          float near = smoothstep(1.0, 5.0, distance(uCam, vW));
+          float a = through * along * motes * near * uAmount * 0.055;
+          gl_FragColor = vec4(uColor * a, 1.0);
+        }`,
+    });
+    const cone = new THREE.Mesh(geo, mat);
+    const dir = new THREE.Vector3().subVectors(s.to, s.from);
+    const length = dir.length();
+    cone.position.copy(s.from);
+    cone.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), dir.clone().normalize());
+    // a cone: narrow at the fixture, `radius` where it lands (scaled per vertex row through the geometry's two rings)
+    cone.scale.set(1, length, 1);
+    const pos = (cone.geometry = geo.clone()).attributes.position as THREE.BufferAttribute;
+    for (let i = 0; i < pos.count; i++) {
+      const y = pos.getY(i);
+      const r = y > -0.5 ? 0.1 : s.radius;
+      const x = pos.getX(i), z = pos.getZ(i), l = Math.hypot(x, z) || 1;
+      pos.setXYZ(i, (x / l) * r, y, (z / l) * r);
+    }
+    pos.needsUpdate = true;
+    cone.geometry.computeVertexNormals();
+    cone.renderOrder = 4;
+    const fixture = new THREE.Mesh(fixtureGeo, bronze);
+    fixture.position.copy(s.from);
+    fixture.quaternion.copy(cone.quaternion);
+    const glow = new THREE.Mesh(lens, new THREE.MeshBasicMaterial({ color: new THREE.Color(s.color).multiplyScalar(0.2) }));
+    glow.position.set(0, -0.16, 0);
+    fixture.add(glow);
+    group.add(cone, fixture);
+    return { cone, mat, glow, spec: s };
+  });
+
+  /** Every frame: the camera, the clock, and how far each floor's lights have come up (0…1, per beam in turn). */
+  function update(cam: THREE.Vector3, time: number, floorReveal: (floor: number, k: number, n: number) => number) {
+    const perFloor = new Map<number, number>();
+    for (const b of beams) {
+      const k = perFloor.get(b.spec.floor) ?? 0;
+      perFloor.set(b.spec.floor, k + 1);
+      const n = specs.filter((s) => s.floor === b.spec.floor).length;
+      const a = floorReveal(b.spec.floor, k, n);
+      b.mat.uniforms.uAmount.value = a;
+      b.mat.uniforms.uTime.value = time;
+      b.mat.uniforms.uCam.value.copy(cam);
+      (b.glow.material as THREE.MeshBasicMaterial).color.set(b.spec.color).multiplyScalar(0.2 + 2.2 * a);
+      b.cone.visible = a > 0.002;
+    }
+  }
+  return { group, update, beams };
 }

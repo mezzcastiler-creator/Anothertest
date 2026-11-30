@@ -11,6 +11,16 @@
   --whisper: rgba(244, 239, 228, 0.38);
   --lime: #c8ff42;
   --lime-dim: rgba(200, 255, 66, 0.16);
+  /* the museum palette: champagne gold, bronze, emerald, teal (lime stays the signature accent) */
+  --champagne: #e3c690;
+  --gold: #cfa968;
+  --bronze: #c48a55;
+  --emerald: #6cc4a1;
+  --teal: #7cc8c3;
+  --hair: rgba(227, 198, 144, 0.2);
+  --glass: rgba(22, 18, 14, 0.78);
+  --accent: var(--champagne);
+  --title-accent: var(--champagne);
   --shade: rgba(13, 11, 9, 0.82);
   --shade-soft: rgba(13, 11, 9, 0.45);
   --shade-none: rgba(13, 11, 9, 0);

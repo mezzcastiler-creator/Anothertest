@@ -8,13 +8,19 @@ part of the story:
 
 | Floor | Section | Set piece in 3D |
 | --- | --- | --- |
-| **G** Lobby | Introduction | The MEZZANIN wordmark, extruded from the brand display face, rising out of a polished floor |
-| **M** Mezzanine | About — "a steady hand behind the scenes" | The brand mark (the M disc) ringed by a lime arc that fills with scroll progress |
-| **1** Archive | Creative output and selected collaborations | Five curated work samples on stands; hover tilts them, click opens them full size |
-| **2** Studio | Capabilities and toolkit | Four floating modules, one per service, that lift under the pointer |
-| **3** Process | Workflow | A light path from "your project" through Plan, Create, Engage, Report to real momentum |
-| **4** Records | Training and testimonials | A stair of four steps, one per course |
-| **R** Rooftop | Contact | A halo over the open roof that completes as you arrive |
+| **G** Lobby | Introduction | The MEZZANIN wordmark (ivory stone, champagne sides) rising out of a polished floor, before a deep fluted wall with a gold light cove |
+| **M** Mezzanine | About — "a steady hand behind the scenes" | The brand mark on a limestone plinth, a bronze rim and a lime arc that fills with scroll progress, before a reeded bronze wall |
+| **1** Archive | Creative output and selected collaborations | Five curated works in champagne frames with ivory mounts on limestone pedestals, under bronze picture lights, before an emerald gallery wall; hover lifts and lights a work, click opens it |
+| **2** Studio | Capabilities and toolkit | Four teal-lacquer and satin-graphite modules, one per service, that lift under the pointer, before a teal fluted wall |
+| **3** Process | Workflow | A lime path of light from "your project" through Plan, Create, Engage, Report to real momentum |
+| **4** Records | Training and testimonials | A pale limestone stair with bronze nosings, one step per course, before an umber travertine wall |
+| **R** Rooftop | Contact | A champagne and lime halo over the open roof, under a twilight sky, that completes as you arrive |
+
+Every floor shares one architecture: polished limestone floors with bronze fascias and champagne nosings, fluted
+columns with bronze bases and capitals, coffered ceilings, smoked-glass balustrades round the void, bronze louvres
+outside, and ceiling fixtures whose beams fall through the haze. Arriving on a floor, its lights come up and its pieces
+come in one after another (a GSAP timeline per floor, reversed when you leave); between floors the camera cranes up
+through the opening on a gentle arc.
 
 Everything is free and open source: React, Vite, TypeScript, three.js and GSAP, with the portfolio's own OFL typefaces
 self-hosted. No paid APIs, assets or services. The architecture, materials, light and atmosphere are procedural (no
@@ -77,11 +83,11 @@ so it lingers on each shot. Moving copy around therefore never breaks the timing
 
 ## Deploying (free)
 
-- **GitHub Pages** (live at https://mezzcastiler-creator.github.io/Anothertest/): `.github/workflows/deploy.yml` builds
-  and publishes on every push to `main`, or by hand from the Actions tab ("Run workflow"). Pages only accepts deploys
-  from the branch its `github-pages` environment allows, which is the repository's default branch: keep the default
-  branch set to `main` (Settings → General → Default branch). The build uses relative paths, so it works under any
-  `https://<user>.github.io/<repo>/`.
+- **GitHub Pages** (live at https://mezzcastiler-creator.github.io/Anothertest/): `.github/workflows/deploy.yml` runs on
+  every push to `main` and to `claude/eager-bell-t60bkd` (and by hand from the Actions tab). Each run lints and builds;
+  the run on whichever of the two is the repository's default branch also publishes, because Pages only accepts
+  deploys from the default branch. Changing the default branch later (Settings → General) needs no change to the
+  workflow. The build uses relative paths, so it works under any `https://<user>.github.io/<repo>/`.
 - **Link previews** use `public/og.jpg` and the full addresses in `index.html` (`og:url`, `og:image`); update both if
   the site moves to another address.
 - **Netlify / Cloudflare Pages** (free tiers): build command `npm run build`, publish directory `dist`.

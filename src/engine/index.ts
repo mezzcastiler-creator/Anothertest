@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import gsap from "gsap";
 import { WORKS, type WorkPiece } from "../content/site";
-import { letterMaterials } from "./materials";
+import { PALETTE, SHARED, ZONE_COLORS, letterMaterials } from "./materials";
 import { Mirror } from "./mirror";
 import { Pins, Picker, type Pin } from "./pins";
 import { Post } from "./post";
@@ -9,9 +9,9 @@ import { PaceMonitor, TIERS, initialTier } from "./quality";
 import { Rig, SHOTS } from "./rig";
 import { ScrollMap } from "./scroll";
 import { clamp, damp, sstep } from "./util";
-import { buildAtmosphere } from "./world/atmosphere";
-import { LEVEL_Y, buildBuilding } from "./world/building";
-import { buildArchive, buildEmblem, buildHalo, buildProcess, buildRecords, buildStudio, buildWordmark } from "./world/pieces";
+import { buildAtmosphere, buildBeams, type BeamSpec } from "./world/atmosphere";
+import { HOLE, LEVEL_Y, THICK, buildBuilding } from "./world/building";
+import { buildArchive, buildEmblem, buildHalo, buildProcess, buildRecords, buildStudio, buildWordmark, type Kit, type Reveal } from "./world/pieces";
 
 // The whole experience: one renderer, one scene, one loop. The page's scroll
 // is read, eased and turned into a time on the camera path; everything else
@@ -69,16 +69,18 @@ function loadTextures(pieces: WorkPiece[], onEach: () => void) {
 /** A dark room with soft-box panels: what the stone and the letters reflect. */
 function studioEnvironment(renderer: THREE.WebGLRenderer) {
   const room = new THREE.Scene();
-  room.add(new THREE.Mesh(new THREE.BoxGeometry(30, 30, 30), new THREE.MeshBasicMaterial({ color: "#0b0907", side: THREE.BackSide })));
+  room.add(new THREE.Mesh(new THREE.BoxGeometry(30, 30, 30), new THREE.MeshBasicMaterial({ color: "#1c1712", side: THREE.BackSide })));
   const panel = (w: number, h: number, color: string, k: number, pos: [number, number, number], look: [number, number, number]) => {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(k), side: THREE.DoubleSide }));
     m.position.set(...pos);
     m.lookAt(...look);
     room.add(m);
   };
-  panel(16, 16, "#fff4e2", 2.6, [0, 14, 0], [0, 0, 0]); // the skylight
-  panel(12, 4, "#f4efe4", 1.1, [-14, 3, -4], [0, 3, 0]);
-  panel(3, 10, "#f4efe4", 0.8, [10, 2, -12], [0, 2, 0]);
+  panel(16, 16, "#fff1d8", 2.8, [0, 14, 0], [0, 0, 0]); // the skylight
+  panel(12, 4, "#f2dcb0", 1.4, [-14, 3, -4], [0, 3, 0]); // a champagne wash
+  panel(3, 10, "#f4efe4", 1.0, [10, 2, -12], [0, 2, 0]);
+  panel(8, 3, "#7fc2bd", 0.7, [13, -1, 8], [0, -1, 0]); // a cool teal fill, low
+  panel(30, 4, "#3a2c1e", 1.0, [0, -14, 0], [0, 0, 0]); // warm floor bounce
   const pm = new THREE.PMREMGenerator(renderer);
   const env = pm.fromScene(room, 0.04).texture;
   pm.dispose();
@@ -106,18 +108,18 @@ export async function createEngine(o: EngineOptions): Promise<Engine | null> {
   let tierIndex = initialTier().index;
   const fixedTier = initialTier().fixed;
   let tier = TIERS[tierIndex];
-  renderer.setClearColor("#0d0b09", 1);
+  renderer.setClearColor("#1a1612", 1);
   renderer.toneMapping = THREE.NeutralToneMapping;
-  renderer.toneMappingExposure = 1.08;
+  renderer.toneMappingExposure = 1.02;
   renderer.localClippingEnabled = true;
   renderer.shadowMap.enabled = tier.shadows;
   renderer.shadowMap.type = THREE.PCFShadowMap;
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color("#0d0b09");
-  scene.fog = new THREE.FogExp2("#0d0b09", 0.021);
+  scene.background = new THREE.Color("#1a1612");
+  scene.fog = new THREE.FogExp2("#1c1916", 0.0115);
   scene.environment = studioEnvironment(renderer);
-  scene.environmentIntensity = 0.55;
+  scene.environmentIntensity = 0.72;
   const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 700);
 
   /* ------------------------------------------------------------------- world */
@@ -126,18 +128,24 @@ export async function createEngine(o: EngineOptions): Promise<Engine | null> {
   scene.add(building.group);
 
   const letterMats = letterMaterials(octaves);
-  const ink = new THREE.MeshStandardMaterial({ color: "#0d0b09", roughness: 0.5, metalness: 0.1 });
+  const kit: Kit = {
+    face: letterMats.face,
+    side: letterMats.side,
+    ink: new THREE.MeshStandardMaterial({ color: "#151413", roughness: 0.24, metalness: 0.25, envMapIntensity: 1.2 }),
+    ...building.materials,
+    octaves,
+  };
   const floorClip = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   // the letters are clipped at the floor, so they can rise out of it (nothing else stands below y = 0)
   const wordmark = buildWordmark(letterMats, floorClip);
   scene.add(wordmark.group);
-  const emblem = buildEmblem(letterMats, ink);
+  const emblem = buildEmblem(kit);
   scene.add(emblem.group);
-  const studio = buildStudio(letterMats, octaves);
+  const studio = buildStudio(kit);
   scene.add(studio.group);
-  const process = buildProcess(letterMats, octaves);
+  const process = buildProcess(kit);
   scene.add(process.group);
-  const records = buildRecords(octaves);
+  const records = buildRecords(kit);
   scene.add(records.group);
   const halo = buildHalo();
   scene.add(halo.group);
@@ -146,8 +154,8 @@ export async function createEngine(o: EngineOptions): Promise<Engine | null> {
   scene.add(air.group);
 
   /* ------------------------------------------------------------------ lights */
-  scene.add(new THREE.HemisphereLight("#f4efe4", "#0d0b09", 0.32));
-  const sky = new THREE.DirectionalLight("#fff3e0", 2.4);
+  scene.add(new THREE.HemisphereLight("#f3e6cf", "#2a2119", 0.58));
+  const sky = new THREE.DirectionalLight("#fff0d8", 2.6);
   sky.position.set(7, 118, 14);
   sky.target.position.set(0, 0, 0);
   sky.castShadow = tier.shadows;
@@ -159,10 +167,12 @@ export async function createEngine(o: EngineOptions): Promise<Engine | null> {
   sky.shadow.autoUpdate = false;
   sky.shadow.needsUpdate = true;
   scene.add(sky, sky.target);
-  // a soft key light that travels with the camera and looks where it looks, and a faint lime bounce near the subject
-  const key = new THREE.SpotLight("#ffeedd", 340, 90, 0.62, 0.85, 1.7);
-  const bounce = new THREE.PointLight("#e4ffa8", 2.2, 14, 2);
-  const fill = new THREE.PointLight("#f4efe4", 18, 30, 2);
+  // a soft key light that travels with the camera and looks where it looks, a fill beside the lens, and a bounce
+  // near the subject in the colour of the floor the camera is on
+  const key = new THREE.SpotLight("#fff1dc", 320, 90, 0.66, 0.85, 1.7);
+  const bounce = new THREE.PointLight("#d6b67c", 7, 16, 2);
+  const fill = new THREE.PointLight("#f4e9d6", 16, 32, 2);
+  const zoneColors = ZONE_COLORS.map((c) => new THREE.Color(c));
   scene.add(key, key.target, bounce, fill);
 
   /* ---------------------------------------------------------------- loading */
@@ -172,8 +182,51 @@ export async function createEngine(o: EngineOptions): Promise<Engine | null> {
   const fontsReady = document.fonts?.ready.then(tick) ?? Promise.resolve(tick());
   const [textures] = await Promise.all([loadTextures(WORKS, tick), fontsReady]);
 
-  const archive = buildArchive(WORKS, textures, octaves);
+  const archive = buildArchive(WORKS, textures, kit);
   scene.add(archive.group);
+
+  /* ----------------------------------------------- gallery light on every floor */
+  const ceiling = (floor: number) => LEVEL_Y[floor + 1] - THICK - 0.42;
+  const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+  const specs: BeamSpec[] = [
+    ...[-6, 0, 6].map((x) => ({ from: V(x * 1.05, ceiling(0), 2.4), to: V(x * 0.85, 0.9, 0.2), radius: 2.0, color: "#ffe2b0", floor: 0 })),
+    ...[-1.7, 1.7].map((z) => ({ from: V(HOLE + 3.6, ceiling(1), z), to: V(HOLE + 4.6, LEVEL_Y[1] + 2.6, z * 0.25), radius: 1.9, color: "#ffd9a8", floor: 1 })),
+    // in the archive the beams make pools of light on the floor in front of each work, never a veil over it
+    ...archive.plates.map((p) => ({
+      from: p.center.clone().addScaledVector(p.normal, 3.4).setY(ceiling(2)),
+      to: p.center.clone().addScaledVector(p.normal, 1.5).setY(LEVEL_Y[2] + 0.05),
+      radius: 1.0,
+      color: "#fff0d6",
+      floor: 2,
+    })),
+    ...studio.blocks.map((b) => ({ from: V(b.g.position.x + 2.2, ceiling(3), b.g.position.z), to: b.g.position.clone(), radius: 1.6, color: "#cfeeea", floor: 3 })),
+    ...process.nodes.map((n) => ({ from: n.g.position.clone().setY(ceiling(4)).add(V(0, 0, -2)), to: n.g.position.clone(), radius: 1.4, color: "#f6ebd0", floor: 4 })),
+    ...records.steps.map((s) => ({ from: V(s.top.x - 1.6, ceiling(5), s.z), to: s.top.clone(), radius: 1.25, color: "#ffcf8e", floor: 5 })),
+  ];
+  const beams = buildBeams(specs, kit.bronze);
+  beams.group.visible = tier.bloom > 0; // (the lightest tier goes without)
+  scene.add(beams.group);
+
+  /* ------------------------------------------------- floors coming in, in turn */
+  // Arriving on a floor, its lights come up and its pieces come in one after another; leaving it, they go back
+  // down (and come in again on the way back). Each floor is a GSAP timeline played forward or backward.
+  // (real time, even on a slow device: a work should never wait behind a slowed-down reveal)
+  gsap.ticker.lagSmoothing(0);
+  const light: Reveal[] = LEVEL_Y.map(() => ({ v: 0 }));
+  const floorTl = LEVEL_Y.map(() => gsap.timeline({ paused: true }));
+  const stagger = (tl: gsap.core.Timeline, items: Reveal[], at: number, each: number, dur: number, ease: string) =>
+    items.forEach((r, i) => tl.to(r, { v: 1, duration: dur, ease }, at + i * each));
+  floorTl.forEach((tl, i) => tl.to(light[i], { v: 1, duration: 2.2, ease: "power2.inOut" }, 0));
+  stagger(floorTl[1], emblem.reveal, 0.15, 0, 1.6, "power3.out");
+  stagger(floorTl[2], archive.reveal, 0.2, 0.2, 1.15, "power2.inOut");
+  stagger(floorTl[3], studio.reveal, 0.15, 0.14, 1.2, "back.out(1.25)");
+  stagger(floorTl[4], process.reveal, 0.2, 0.16, 0.9, "power3.out");
+  stagger(floorTl[5], records.reveal, 0.15, 0.18, 0.95, "power3.out");
+  if (o.reducedMotion) floorTl.forEach((tl) => tl.progress(1));
+  const floorBeam = (floor: number, k: number, n: number) => {
+    const a = (k / Math.max(1, n)) * 0.45;
+    return sstep(a, a + 0.55, light[floor].v);
+  };
 
   const rig = new Rig(SHOTS);
   rig.framePlates(archive.plates);
@@ -203,6 +256,7 @@ export async function createEngine(o: EngineOptions): Promise<Engine | null> {
     })),
   ];
   const callouts = new Pins(o.pinsRoot, pins);
+  void PALETTE;
   const picker = new Picker(signal);
 
   /* ------------------------------------------------------------------ size */
@@ -254,6 +308,8 @@ export async function createEngine(o: EngineOptions): Promise<Engine | null> {
     introState.running = false;
     introState.done = true;
   });
+  // the lobby's own lights come up as the wordmark lands
+  tl.call(() => void floorTl[0].play(), [], 2.2);
   // the wordmark's letters wait under the floor until the intro, or stand at once with reduced motion
   if (o.reducedMotion) {
     tl.progress(1);
@@ -264,6 +320,7 @@ export async function createEngine(o: EngineOptions): Promise<Engine | null> {
   function finishIntro() {
     if (introState.done) return;
     tl.progress(1);
+    floorTl[0].play();
     introState.running = false;
     introState.done = true;
   }
@@ -323,9 +380,19 @@ export async function createEngine(o: EngineOptions): Promise<Engine | null> {
     // the floor the camera is on
     if (rig.level !== level) {
       level = rig.level;
-      building.setActiveLevel(level);
       o.onLevel(level);
     }
+    // each floor comes in while the camera is within it, and goes back down once the camera has left
+    const cy = camera.position.y;
+    for (let i = 0; i < LEVEL_Y.length; i++) {
+      const lo = LEVEL_Y[i] - 2.5, hi = (LEVEL_Y[i + 1] ?? LEVEL_Y[i] + 20) - 1.5;
+      const inside = cy > lo && cy < hi && (i > 0 || introState.done);
+      const ftl = floorTl[i];
+      if (o.reducedMotion) continue;
+      if (inside && (ftl.reversed() || (!ftl.isActive() && ftl.progress() < 1))) ftl.play();
+      else if (!inside && !ftl.reversed() && ftl.progress() > 0) ftl.reverse();
+    }
+    for (let i = 1; i < LEVEL_Y.length; i++) building.setLineLime(i, i === level ? light[i].v : 0);
     // the elevator's car: the camera's height as a floor number (0 = G … 6 = R), shown on the floor indicator
     let floorF = 0;
     for (let i = 0; i < LEVEL_Y.length - 1; i++) {
@@ -371,7 +438,10 @@ export async function createEngine(o: EngineOptions): Promise<Engine | null> {
     // the set pieces
     wordmark.update(dt, hoverX, 1);
     emblem.update(dt, time, clamp(t / maxT), rig.pointer.sx, rig.pointer.sy, near(LEVEL_Y[1] + 2, 10) ? 1 : 0);
-    archive.update(dt, hoveredPlate, lx, ly, 1);
+    archive.update(dt, hoveredPlate, lx, ly);
+    records.update();
+    beams.update(camera.position, calm ? 0 : time, floorBeam);
+    SHARED.uMzSweep.value = calm ? 0 : time;
     studio.update(dt, time, hoveredBlock, calm);
     process.update(time, sstep(T("workflow") - 0.85, T("workflow") + 0.25, t), calm);
     halo.update(time, sstep(T("records") + 0.1, T("contact"), t), calm);
@@ -380,8 +450,12 @@ export async function createEngine(o: EngineOptions): Promise<Engine | null> {
     camera.matrixWorld.extractBasis(right, up, back);
     key.position.copy(camera.position).addScaledVector(right, -3.2).addScaledVector(up, 3.4).addScaledVector(back, 1.5);
     key.target.position.copy(rig.target);
-    fill.position.copy(camera.position).addScaledVector(right, 4).addScaledVector(up, -0.5);
-    bounce.position.copy(rig.target).addScaledVector(back, 2.4).addScaledVector(up, -1.2);
+    // (both kept high: low down, a glossy floor would show them as a streak of light)
+    fill.position.copy(camera.position).addScaledVector(right, 4).addScaledVector(up, 2.8);
+    bounce.position.copy(rig.target).addScaledVector(back, 2.4).addScaledVector(up, 1.8);
+    bounce.color.lerp(zoneColors[level] ?? zoneColors[0], damp(2, dt));
+    // (none in the lobby: it has its own beams, and its polished floor would show the bounce as a streak)
+    bounce.intensity += ((level === 0 ? 0 : 7) - bounce.intensity) * damp(2, dt);
 
     // air
     air.shared.uTime.value = calm ? 0 : time;
@@ -408,7 +482,7 @@ export async function createEngine(o: EngineOptions): Promise<Engine | null> {
     // the mirror in the lobby floor
     const mirrorOn = tier.mirror && camY < 9 && !post.direct;
     building.floorUniforms.uMzRefl.value = mirrorOn ? 1 : 0;
-    if (mirrorOn && frameNo % 2 === 0) mirror.render(renderer, scene, camera, [building.floorMesh, air.group], building.floorUniforms.uMzReflM.value);
+    if (mirrorOn && frameNo % 2 === 0) mirror.render(renderer, scene, camera, [building.floorMesh, air.group, beams.group, building.glassMesh], building.floorUniforms.uMzReflM.value);
 
     callouts.update(camera, t, W, H, W > 760 && W > H);
     post.render(scene, camera, time, rush);
@@ -479,6 +553,7 @@ export async function createEngine(o: EngineOptions): Promise<Engine | null> {
       abort.abort();
       renderer.setAnimationLoop(null);
       tl.kill();
+      floorTl.forEach((f) => f.kill());
       scroll.dispose();
       post.dispose();
       mirror.dispose();
