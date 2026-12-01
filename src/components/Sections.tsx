@@ -1,5 +1,9 @@
-import { useState, type ReactNode } from "react";
-import { COLLABORATIONS, CONTACTS, PLATFORMS, PROFILE, SERVICES, STATS, TESTIMONIALS, TOOLS, TRAINING, WORKFLOW, WORKS, type WorkPiece } from "../content/site";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { CALENDAR, CHAT, COLLABORATIONS, COMPOSER, CONTACTS, MARQUEE, PROFILE, SERVICES, STATS, TESTIMONIALS, TODAY, TRAINING, WORKFLOW, WORKS, type WorkPiece } from "../content/site";
+import { Composer } from "./Composer";
+import { DesignReel, ProofGallery, type Open } from "./Galleries";
+import { Marquee } from "./Marquee";
+import { Toolkit } from "./Toolkit";
 
 // The copy layer. Each floor of the building is one <section>; the blocks that
 // carry data-shot="…" are where the camera arrives on its shot for that block
@@ -41,8 +45,15 @@ export function Lobby({ onGo }: { onGo: Go }) {
           <span className="chip__dot" aria-hidden="true" />
           {PROFILE.status}
         </p>
-        <p className="title title--hero" aria-hidden="false">
-          Make room for better <em>momentum.</em>
+        <p className="title title--hero">
+          {["Make", "room", "for", "better"].map((w, i) => (
+            <span className="word" key={w} style={{ ["--i" as string]: i }}>
+              <span>{w}</span>
+            </span>
+          ))}
+          <em className="word" style={{ ["--i" as string]: 4 }}>
+            <span>momentum.</span>
+          </em>
         </p>
       </div>
       <p className="fallback-word" aria-hidden="true">
@@ -62,8 +73,43 @@ export function Lobby({ onGo }: { onGo: Go }) {
           Scroll to go up <span>↑</span>
         </p>
       </div>
+      <Marquee items={MARQUEE} className="marquee--lobby" />
     </section>
   );
+}
+
+/** A figure like "2,000+" counts up from zero the first time it is seen (figures like "2023–25" stay as they are). */
+function CountUp({ value }: { value: string }) {
+  const m = value.match(/^([\d,]+)(\+?)$/);
+  const target = m ? parseInt(m[1].replace(/,/g, ""), 10) : 0;
+  const [n, setN] = useState(m ? 0 : -1);
+  const el = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (!m || !el.current) return;
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setN(target);
+      return;
+    }
+    let raf = 0;
+    const io = new IntersectionObserver(([e]) => {
+      if (!e.isIntersecting) return;
+      io.disconnect();
+      const t0 = performance.now();
+      const step = (now: number) => {
+        const k = Math.min(1, (now - t0) / 1600);
+        setN(Math.round(target * (1 - Math.pow(1 - k, 4))));
+        if (k < 1) raf = requestAnimationFrame(step);
+      };
+      raf = requestAnimationFrame(step);
+    });
+    io.observe(el.current);
+    return () => {
+      io.disconnect();
+      cancelAnimationFrame(raf);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return <span ref={el}>{n < 0 ? value : `${n.toLocaleString("en-US")}${m?.[2] ?? ""}`}</span>;
 }
 
 /* ===================================================================== M · About */
@@ -103,7 +149,9 @@ export function About() {
           {STATS.map((s) => (
             <div key={s.label}>
               <dt className="mono">{s.label}</dt>
-              <dd>{s.value}</dd>
+              <dd>
+                <CountUp value={s.value} />
+              </dd>
             </div>
           ))}
         </dl>
@@ -129,7 +177,7 @@ function PieceImage({ piece, className }: { piece: WorkPiece; className?: string
   );
 }
 
-export function Work({ onOpen }: { onOpen: (id: string) => void }) {
+export function Work({ onOpen }: { onOpen: Open }) {
   return (
     <section className="floor floor--work" id="work" aria-labelledby="work-title">
       <Window shot="work" />
@@ -154,7 +202,7 @@ export function Work({ onOpen }: { onOpen: (id: string) => void }) {
               </p>
               <h3 className="piece__title">{w.title}</h3>
               <p className="body">{w.note}</p>
-              <button type="button" className="piece__open" onClick={() => onOpen(w.id)} aria-label={`View “${w.title}” full size`}>
+              <button type="button" className="piece__open" onClick={() => onOpen(WORKS, i, "Featured")} aria-label={`View “${w.title}” full size`} data-cursor="view">
                 <PieceImage piece={w} className="piece__thumb" />
                 <span className="pill pill--ghost pill--small">
                   View the piece <Arrow />
@@ -164,6 +212,8 @@ export function Work({ onOpen }: { onOpen: (id: string) => void }) {
           </li>
         ))}
       </ol>
+
+      <DesignReel onOpen={onOpen} />
 
       <div className="collabs" data-shot="collabs" data-shot-p="collabs">
         <div className="collabs__head" data-reveal>
@@ -178,10 +228,18 @@ export function Work({ onOpen }: { onOpen: (id: string) => void }) {
         <ul className="cards">
           {COLLABORATIONS.map((c) => (
             <li key={c.name} className="card" data-reveal>
-              <p className="card__tags mono">{c.tags}</p>
+              <div className="card__top">
+                <span className="mono card__cat">{c.category}</span>
+                <span className="card__badge mono">{c.badge}</span>
+              </div>
               <h4 className="card__name">{c.name}</h4>
+              <p className="card__tagline">
+                {c.tagline[0]} <em>{c.tagline[1]}</em>
+              </p>
+              <p className="card__tags mono">{c.tags}</p>
               <p className="card__highlight">{c.highlight}</p>
               <p className="body">{c.text}</p>
+              <p className="card__label mono">{c.label}</p>
             </li>
           ))}
         </ul>
@@ -191,7 +249,7 @@ export function Work({ onOpen }: { onOpen: (id: string) => void }) {
 }
 
 /* ===================================================================== 2 · Capabilities */
-export function Capabilities() {
+export function Capabilities({ reduced }: { reduced: boolean }) {
   return (
     <section className="floor floor--capabilities" id="capabilities" aria-labelledby="cap-title">
       <Window shot="capabilities" />
@@ -215,31 +273,58 @@ export function Capabilities() {
           ))}
         </ol>
       </div>
-      <div className="panel panel--tools" data-reveal>
-        <p className="eyebrow mono">
-          <span className="eyebrow__level">The toolkit</span>
-        </p>
-        <p className="body">The tools and platforms I work with to plan, create, communicate, organize, and measure.</p>
-        <div className="toolkit">
-          <div>
-            <p className="mono toolkit__label">Tools</p>
-            <ul className="tags">
-              {TOOLS.map((t) => (
-                <li key={t}>{t}</li>
-              ))}
-            </ul>
+      <ul className="vignettes" aria-label="What the work looks like day to day">
+        <li className="vignette" data-reveal>
+          <p className="mono vignette__k">01 / Operations · Today</p>
+          <ol className="today">
+            {TODAY.map((t) => (
+              <li key={t.task}>
+                <span className="today__tick" aria-hidden="true" />
+                <span>{t.task}</span>
+                <span className="mono">{t.time}</span>
+              </li>
+            ))}
+          </ol>
+        </li>
+        <li className="vignette" data-reveal>
+          <p className="mono vignette__k">02 / People · Community</p>
+          <ul className="chat">
+            {CHAT.map((c) => (
+              <li key={c.text} className={`chat__msg chat__msg--${c.who}`}>
+                {c.mark ? (
+                  <span className="chat__mark" aria-hidden="true">
+                    {c.mark}
+                  </span>
+                ) : null}
+                <span>{c.text}</span>
+              </li>
+            ))}
+          </ul>
+        </li>
+        <li className="vignette" data-reveal>
+          <p className="mono vignette__k">03 / Presence · Content calendar</p>
+          <div className="calendar" aria-hidden="true">
+            {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d, i) => (
+              <span key={d} className={i % 3 === 0 ? "is-on" : i % 3 === 1 ? "is-half" : ""}>
+                {d}
+              </span>
+            ))}
           </div>
-          <div>
-            <p className="mono toolkit__label">Platforms</p>
-            <ul className="tags">
-              {PLATFORMS.map((t) => (
-                <li key={t}>{t}</li>
-              ))}
-            </ul>
-          </div>
-        </div>
-        <p className="fine">Specific tool use depends on project requirements. Brand names belong to their respective owners.</p>
-      </div>
+          <Marquee items={CALENDAR} speed={18} className="marquee--small" />
+        </li>
+        <li className="vignette" data-reveal>
+          <p className="mono vignette__k">04 / Ambassador · Web3</p>
+          <ul className="badges">
+            {COLLABORATIONS.map((c) => (
+              <li key={c.name}>
+                <span>{c.name}</span>
+                <b className="mono">{c.badge}</b>
+              </li>
+            ))}
+          </ul>
+        </li>
+      </ul>
+      <Toolkit reduced={reduced} />
     </section>
   );
 }
@@ -280,7 +365,7 @@ export function Workflow() {
 }
 
 /* ===================================================================== 4 · Records */
-export function Records() {
+export function Records({ onOpen }: { onOpen: Open }) {
   return (
     <section className="floor floor--records" id="records" aria-labelledby="rec-title">
       <Window shot="records" />
@@ -303,6 +388,7 @@ export function Records() {
           ))}
         </ol>
       </div>
+      <ProofGallery onOpen={onOpen} />
       <div className="words" data-reveal>
         <p className="eyebrow mono">
           <span className="eyebrow__level">Words from collaborators</span>
@@ -383,6 +469,10 @@ export function Contact({ onGo }: { onGo: Go }) {
           <span className="chip__dot" aria-hidden="true" /> Open to opportunities · {PROFILE.location}
         </p>
       </div>
+      <div className="contact__compose" data-reveal>
+        <Composer />
+      </div>
+      <Marquee items={COMPOSER.marquee} speed={22} className="marquee--big" />
       <footer className="foot mono">
         <span>© 2026 {PROFILE.wordmark}®</span>
         <span>{PROFILE.tagline}</span>

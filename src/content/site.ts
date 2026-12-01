@@ -1,3 +1,6 @@
+import sizes from "./media.json";
+import toolData from "./tools.json";
+
 // Every word on the page lives here. The facts come from the existing portfolio
 // (https://mezzaninportfolio.netlify.app/), which is the source of truth: nothing
 // below adds clients, numbers, qualifications or history that it does not state.
@@ -84,6 +87,10 @@ export const WORKFLOW = [
 
 export interface Collaboration {
   name: string;
+  category: string;
+  tagline: [string, string];
+  label: string;
+  badge: string;
   tags: string;
   highlight: string;
   text: string;
@@ -92,24 +99,40 @@ export interface Collaboration {
 export const COLLABORATIONS: Collaboration[] = [
   {
     name: "Wowearn",
+    category: "Community",
+    tagline: ["Grow together.", "Earn trust."],
+    label: "Ambassador program",
+    badge: "GOLD",
     tags: "Ambassador · Community · Growth",
     highlight: "2,000+ invited · Promoted to Gold Ambassador",
     text: "Supported community growth and engagement from 2023–2025. Invited over 2,000 users, created promotional content, supported members as a moderator, and earned promotion to Gold Ambassador.",
   },
   {
     name: "Soil_Farm",
+    category: "RWA",
+    tagline: ["Real-world value.", "On-chain vision."],
+    label: "Community & education",
+    badge: "RWA",
     tags: "Ambassador · RWA · Education",
     highlight: "Ambassador · Content · User onboarding",
     text: "Promoted the project’s real-world asset mission through content, community discussions, and user onboarding, helping explain its approach to connecting traditional assets and DeFi.",
   },
   {
     name: "Dexifier",
+    category: "Aggregator",
+    tagline: ["Swap smarter.", "Move faster."],
+    label: "300+ users invited",
+    badge: "DEX",
     tags: "Content · Moderation · Product feedback",
     highlight: "300+ users invited to swap",
     text: "Contributed as Content Creator and Community Moderator. Invited over 300 users to swap using the aggregator, produced educational content, moderated discussions, and reported bugs and product feedback to the team.",
   },
   {
     name: "LazAI",
+    category: "AI ecosystem",
+    tagline: ["Human ideas.", "AI horizons."],
+    label: "Community campaigns",
+    badge: "AI",
     tags: "Ambassador · Content · Community",
     highlight: "Ambassador · Content · Moderation",
     text: "Promoted the project through content and community campaigns, managed discussions and inquiries, supported members, and shared feedback and insights with the team.",
@@ -135,7 +158,7 @@ const BASE = import.meta.env.BASE_URL;
 export const WORKS: WorkPiece[] = [
   {
     id: "lazai",
-    src: `${BASE}works/lazai-decentralized-intelligence.webp`,
+    src: `${BASE}media/designs/lazai-decentralized-intelligence.webp`,
     width: 298, height: 452, radius: 0.03,
     kind: "Campaign graphic · LazAI",
     title: "From centralized control to decentralized intelligence",
@@ -144,7 +167,7 @@ export const WORKS: WorkPiece[] = [
   },
   {
     id: "dexifier",
-    src: `${BASE}works/dexifier-top-five.webp`,
+    src: `${BASE}media/designs/dexifier-top-five.webp`,
     width: 302, height: 452, radius: 0.03,
     kind: "Educational post · Dexifier",
     title: "Top 5 crypto by market cap to buy on Dexifier",
@@ -153,7 +176,7 @@ export const WORKS: WorkPiece[] = [
   },
   {
     id: "ocd",
-    src: `${BASE}works/ocd-features.webp`,
+    src: `${BASE}media/designs/ocd-features.webp`,
     width: 297, height: 452, radius: 0.03,
     kind: "Feature explainer · On-Chain Dynamics",
     title: "OCD features",
@@ -162,7 +185,7 @@ export const WORKS: WorkPiece[] = [
   },
   {
     id: "merch",
-    src: `${BASE}works/merch-launch.webp`,
+    src: `${BASE}media/designs/merch-launch.webp`,
     width: 297, height: 452, radius: 0.03,
     kind: "Announcement graphic",
     title: "Earn merch, available now",
@@ -171,7 +194,7 @@ export const WORKS: WorkPiece[] = [
   },
   {
     id: "session",
-    src: `${BASE}works/community-session.webp`,
+    src: `${BASE}media/photos/community-session.webp`,
     width: 900, height: 531, radius: 0.11,
     kind: "In person · Community education",
     title: "Building community, in real life",
@@ -219,3 +242,114 @@ export const LEVELS = [
 ] as const;
 
 export type LevelId = (typeof LEVELS)[number]["id"];
+
+/* ===================================================================== everything else from the portfolio */
+// The rest of the portfolio's media, in the groups it shows them in. Titles say only what each image shows.
+const SIZES = sizes as Record<string, number[]>;
+const media = (path: string, o: { id: string; radius: number; kind: string; title: string; alt: string; note?: string }): WorkPiece => {
+  const [width, height] = SIZES[path] ?? [300, 450];
+  return { ...o, note: o.note ?? "", src: `${BASE}${path}`, width, height };
+};
+
+/** "Content with a point of view": every design piece on the portfolio, in its order. */
+export const DESIGNS: WorkPiece[] = [
+  media("media/designs/dexifier-teaser.webp", { id: "d-teaser", radius: 0.03, kind: "Teaser · Dexifier", title: "…is Dexifier?", alt: "Dark teaser graphic with a keyboard, a green question mark and the words “is Dexifier?”." }),
+  media("media/designs/lazai-decentralized-intelligence.webp", { id: "d-lazai", radius: 0.03, kind: "Campaign graphic · LazAI", title: "From centralized control to decentralized intelligence", alt: "LazAI graphic: a humanoid robot beside the line “From centralized control to decentralized intelligence”." }),
+  media("media/designs/ocd-unlock-earning.webp", { id: "d-unlock", radius: 0.03, kind: "Campaign graphic · OCD", title: "Unlock earning", alt: "Navy graphic with a violet coil and large serif lettering beginning “Unlock Earning OCD”." }),
+  media("media/designs/merch-launch.webp", { id: "d-merch", radius: 0.03, kind: "Announcement graphic", title: "Earn merch, available now", alt: "Black-and-white merch announcement reading “Earn merch available now”, showing a T-shirt, a beanie and a cap with a green W logo." }),
+  media("media/designs/challenge-rewards.webp", { id: "d-challenge", radius: 0.03, kind: "Community campaign", title: "Join the on-going challenge", alt: "A golden trophy wrapped in a red ribbon above the line “Join the on-going challenge and win amazing rewards.”" }),
+  media("media/designs/dexifier-made-with-love.webp", { id: "d-love", radius: 0.03, kind: "Social post · Dexifier", title: "Made with love on Dexifier", alt: "A phone showing the Dexifier swap screen, green hearts and the line “Made with Love on Dexifier”, beside large white text about trading." }),
+  media("media/designs/protocol-features.webp", { id: "d-protocol", radius: 0.03, kind: "Educational infographic", title: "Liquidity, collateral, governance, decentralization", alt: "Infographic with circular icons and labels for liquidity provision, collateralization, governance and decentralization." }),
+  media("media/designs/memers-greeting.webp", { id: "d-memers", radius: 0.03, kind: "Community greeting", title: "Hello, memers", alt: "A playful yellow emoji face with goggle eyes under a large “Hello” greeting on blue." }),
+  media("media/designs/dexifier-70-chains.webp", { id: "d-chains", radius: 0.03, kind: "Product post · Dexifier", title: "Trade across 70+ chains", alt: "Dexifier.com graphic: “Trade free across 70+ chains, no logins, best rates”, with a green “Join us” button." }),
+  media("media/designs/dexifier-support.webp", { id: "d-support", radius: 0.03, kind: "Community post · Dexifier", title: "24/7 customer support", alt: "“24/7 Customer Support” graphic for Dexifier with Discord and Telegram ticks and two phones showing the community app." }),
+  media("media/designs/ocd-features.webp", { id: "d-ocd", radius: 0.03, kind: "Feature explainer · On-Chain Dynamics", title: "OCD features", alt: "Purple infographic titled “On-Chain Dynamics — OCD Features”, with icons connected by arrows in a loop." }),
+  media("media/designs/dexifier-goodbye.webp", { id: "d-goodbye", radius: 0.03, kind: "Product post · Dexifier", title: "Say goodbye to the old way", alt: "Black and green Dexifier graphic listing what to say goodbye to, with a large Dexifier logo." }),
+  media("media/designs/dexifier-top-five.webp", { id: "d-top5", radius: 0.03, kind: "Educational post · Dexifier", title: "Top 5 crypto by market cap to buy on Dexifier", alt: "Dexifier post titled “Top 5 Crypto By Market Cap To Buy On Dexifier”, listing Bitcoin, Ethereum, Tether, XRP and Solana beside a phone." }),
+  media("media/designs/ocd-latest-updates.webp", { id: "d-updates", radius: 0.03, kind: "Update post · On-Chain Dynamics", title: "On-Chain Dynamics — latest updates", alt: "Pale blue update post for On-Chain Dynamics with panels for Sniper, ETH MEV, Flashswap and Development, and a discount note." }),
+];
+
+/** The portfolio's boards: the designs, the programmes and the events, each as one composed sheet. */
+export const BOARDS: WorkPiece[] = [
+  media("media/boards/designs.webp", { id: "b-designs", radius: 0, kind: "Board", title: "Project gallery — designs", alt: "Board titled “Project Gallery — Here are some of the designs I have created”, with fourteen design pieces in two rows." }),
+  media("media/boards/programs.webp", { id: "b-programs", radius: 0, kind: "Board", title: "Project gallery — programmes", alt: "Board titled “Project Gallery — Here are some of the brands I have worked with”, with programme messages and a teaching photo." }),
+  media("media/boards/events.webp", { id: "b-events", radius: 0, kind: "Board", title: "Project portfolio — events and posts", alt: "Board titled “Project Portfolio”, with three social posts and two photos from in-person community sessions." }),
+];
+
+/** "Beyond the screen": evidence from real life, social posts and programme messages. */
+export const PROOF = {
+  photos: [
+    media("media/photos/community-session.webp", { id: "p-teach", radius: 0.11, kind: "In person", title: "Presenting during a community session", alt: "Presenting during an in-person community session, in front of a projected screen." }),
+    media("media/photos/group.webp", { id: "p-group", radius: 0.03, kind: "In person", title: "A group photo from a community activity", alt: "Group photo from an in-person community activity." }),
+    media("media/photos/presentation.webp", { id: "p-hall", radius: 0.035, kind: "In person", title: "Presenting to a room", alt: "Presentation in front of a room during a community activity." }),
+  ],
+  posts: [
+    media("media/posts/twitter-space.webp", { id: "s-space", radius: 0.02, kind: "Social post", title: "Twitter Space announcement", alt: "Social post announcing a Twitter Space." }),
+    media("media/posts/giveaway.webp", { id: "s-giveaway", radius: 0.02, kind: "Social post", title: "Community giveaway", alt: "Social post for a community giveaway." }),
+    media("media/posts/airdrop.webp", { id: "s-airdrop", radius: 0.02, kind: "Social post", title: "Airdrop campaign", alt: "Social post announcing an airdrop campaign." }),
+  ],
+  programs: [
+    media("media/programs/ronin-content-creator.webp", { id: "g-ronin", radius: 0.02, kind: "Programme message", title: "Ronin Network content creator program", alt: "Ronin Network content creator program welcome message." }),
+    media("media/programs/evoq-ambassador.webp", { id: "g-evoq", radius: 0.02, kind: "Programme message", title: "Evoq ambassador invitation", alt: "Evoq ambassador invitation conversation." }),
+    media("media/programs/lunacian-code.webp", { id: "g-lunacian", radius: 0.02, kind: "Programme message", title: "Custom Lunacian Code approved", alt: "Custom Lunacian Code approval email." }),
+    media("media/programs/ronin-creator-email.webp", { id: "g-ronin-email", radius: 0.02, kind: "Programme message", title: "Welcome to the Ronin Creator Program", alt: "Ronin Creator Program welcome email." }),
+    media("media/programs/wowearn-channel.webp", { id: "g-wowearn", radius: 0.02, kind: "Community", title: "Wowearn community channel", alt: "Wowearn community channel screenshot." }),
+    media("media/programs/lazai-ambassador.webp", { id: "g-lazai", radius: 0.02, kind: "Programme message", title: "Selected for the LazAI Ambassador Program", alt: "LazAI Ambassador Program selection message." }),
+  ],
+};
+
+export const PROOF_COPY = {
+  eyebrow: "Proof in practice",
+  title: ["Beyond", "the screen."],
+  lede: "Community work also happens through real conversations, education, and showing up for people.",
+  photos: { title: "Building community, in real life.", text: "Selected evidence from creator and ambassador programs, community participation, and in-person teaching activities." },
+  posts: { title: "Showing up for the work.", text: "Campaign activity, social posts, and event participation that support ongoing community awareness and engagement." },
+  programs: { title: "Creator & ambassador programs.", text: "Swipe through selected program messages and community screenshots." },
+};
+
+/** Every media item, by id (the lightbox finds any of them). */
+export const ALL_MEDIA: WorkPiece[] = [...WORKS, ...DESIGNS, ...BOARDS, ...PROOF.photos, ...PROOF.posts, ...PROOF.programs];
+
+/** The 37 tools and platforms, with the logos and colours the portfolio shows them in. */
+export interface Tool {
+  name: string;
+  group: "tool" | "platform";
+  bg: string | null;
+  edge: string | null;
+  fg: string | null;
+  img?: string;
+  svg?: { viewBox: string; paths: string[] };
+}
+export const TOOLKIT = (toolData as Tool[]).map((t) => ({ ...t, img: t.img ? `${BASE}${t.img}` : undefined }));
+export const TOOLKIT_COPY = {
+  eyebrow: "The toolkit",
+  title: ["My digital", "universe."],
+  lede: "The tools and platforms I work with to plan, create, communicate, organize, and measure. Spin it, tap it, explore it.",
+  note: "Specific tool use depends on project requirements. Brand logos belong to their respective owners.",
+};
+
+/** The running lines of the portfolio. */
+export const MARQUEE = ["Virtual assistance", "Community management", "Social media execution", "Web3 communities", "Content operations"];
+export const CALENDAR = ["Wowearn", "Soil_Farm", "Dexifier", "LazAI"];
+
+/** The little scenes inside each service card. */
+export const TODAY = [
+  { task: "Sort the inbox", time: "09:00" },
+  { task: "Confirm calendar", time: "10:30" },
+  { task: "Organize files", time: "13:00" },
+  { task: "Send the report", time: "16:00" },
+];
+export const CHAT = [
+  { who: "in", mark: "✳", text: "A new member joined" },
+  { who: "out", text: "Welcome! Here is how to get started 👋" },
+  { who: "in", mark: "?", text: "Where do I send feedback?" },
+  { who: "out", text: "Right here. I’ll pass it to the team ✓" },
+];
+
+/** "Tell me what you need": the message is written from what the visitor picks. */
+export const COMPOSER = {
+  title: "Tell me what you need.",
+  text: "Pick one or more, add a note, then send. Your message is written for you.",
+  options: ["Virtual assistance", "Community management", "Social media", "Web3 community", "Something else"],
+  marquee: ["Start a project", "Say hello"],
+};

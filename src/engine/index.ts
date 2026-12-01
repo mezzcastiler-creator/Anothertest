@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import gsap from "gsap";
-import { WORKS, type WorkPiece } from "../content/site";
+import { DESIGNS, WORKS, type WorkPiece } from "../content/site";
 import { PALETTE, SHARED, ZONE_COLORS, letterMaterials } from "./materials";
 import { Mirror } from "./mirror";
 import { Pins, Picker, type Pin } from "./pins";
@@ -9,9 +9,10 @@ import { PaceMonitor, TIERS, initialTier } from "./quality";
 import { Rig, SHOTS } from "./rig";
 import { ScrollMap } from "./scroll";
 import { clamp, damp, sstep } from "./util";
+import { buildAssembly } from "./world/assembly";
 import { buildAtmosphere, buildBeams, type BeamSpec } from "./world/atmosphere";
-import { HOLE, LEVEL_Y, THICK, buildBuilding } from "./world/building";
-import { buildArchive, buildEmblem, buildHalo, buildProcess, buildRecords, buildStudio, buildWordmark, type Kit, type Reveal } from "./world/pieces";
+import { HOLE, LEVEL_Y, THICK, WALL_HEADING, WALL_R, buildBuilding } from "./world/building";
+import { buildArchive, buildEmblem, buildHalo, buildProcess, buildRecords, buildSalon, buildStudio, buildWordmark, type Kit, type Reveal } from "./world/pieces";
 
 // The whole experience: one renderer, one scene, one loop. The page's scroll
 // is read, eased and turned into a time on the camera path; everything else
@@ -28,6 +29,8 @@ export interface EngineOptions {
   onLoad: (share: number) => void;
   onLevel: (level: number) => void;
   onOpenWork: (id: string) => void;
+  /** The opening has reached the moment the headline should arrive (or was skipped). */
+  onHero: () => void;
 }
 
 export interface Engine {
@@ -41,8 +44,10 @@ export interface Engine {
 
 const INTERACTIVE = "a, button, input, textarea, select, label, summary, [role='button'], [data-no-pick]";
 
-function loadTextures(pieces: WorkPiece[], onEach: () => void) {
+/** Every picture on display, loaded once each (keyed by its address). */
+function loadTextures(all: WorkPiece[], onEach: () => void) {
   const loader = new THREE.TextureLoader();
+  const pieces = all.filter((p, i) => all.findIndex((q) => q.src === p.src) === i);
   return Promise.all(
     pieces.map(
       (p) =>
@@ -51,14 +56,14 @@ function loadTextures(pieces: WorkPiece[], onEach: () => void) {
             p.src,
             (t) => {
               t.colorSpace = THREE.SRGBColorSpace;
-              t.anisotropy = 4;
+              t.anisotropy = 8;
               onEach();
-              resolve([p.id, t]);
+              resolve([p.src, t]);
             },
             undefined,
             () => {
               onEach();
-              resolve([p.id, null]);
+              resolve([p.src, null]);
             },
           );
         }),
@@ -136,9 +141,14 @@ export async function createEngine(o: EngineOptions): Promise<Engine | null> {
     octaves,
   };
   const floorClip = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
-  // the letters are clipped at the floor, so they can rise out of it (nothing else stands below y = 0)
-  const wordmark = buildWordmark(letterMats, floorClip);
+  // the wordmark has its own materials: it materialises in the opening (and is clipped at the floor as it settles)
+  const wordDissolve = { value: o.reducedMotion ? 1 : 0 };
+  const wordMats = letterMaterials(octaves, wordDissolve);
+  const wordmark = buildWordmark(wordMats, floorClip);
   scene.add(wordmark.group);
+  const assembly = buildAssembly("MEZZANIN", wordmark.cap, wordmark.track, wordmark.depth, 9000);
+  assembly.setCount([9000, 7000, 4500, 2500][tierIndex]);
+  scene.add(assembly.points);
   const emblem = buildEmblem(kit);
   scene.add(emblem.group);
   const studio = buildStudio(kit);
@@ -177,13 +187,15 @@ export async function createEngine(o: EngineOptions): Promise<Engine | null> {
 
   /* ---------------------------------------------------------------- loading */
   let loaded = 0;
-  const total = WORKS.length + 3;
+  const total = WORKS.length + DESIGNS.length + 3;
   const tick = () => o.onLoad(clamp(++loaded / total));
   const fontsReady = document.fonts?.ready.then(tick) ?? Promise.resolve(tick());
-  const [textures] = await Promise.all([loadTextures(WORKS, tick), fontsReady]);
+  const [textures] = await Promise.all([loadTextures([...WORKS, ...DESIGNS], tick), fontsReady]);
 
   const archive = buildArchive(WORKS, textures, kit);
   scene.add(archive.group);
+  const salon = buildSalon(DESIGNS, textures, kit, WALL_R, WALL_HEADING[2]!);
+  scene.add(salon.group);
 
   /* ----------------------------------------------- gallery light on every floor */
   const ceiling = (floor: number) => LEVEL_Y[floor + 1] - THICK - 0.42;
@@ -219,6 +231,7 @@ export async function createEngine(o: EngineOptions): Promise<Engine | null> {
   floorTl.forEach((tl, i) => tl.to(light[i], { v: 1, duration: 2.2, ease: "power2.inOut" }, 0));
   stagger(floorTl[1], emblem.reveal, 0.15, 0, 1.6, "power3.out");
   stagger(floorTl[2], archive.reveal, 0.2, 0.2, 1.15, "power2.inOut");
+  stagger(floorTl[2], salon.reveal, 0.9, 0.07, 0.9, "power2.inOut");
   stagger(floorTl[3], studio.reveal, 0.15, 0.14, 1.2, "back.out(1.25)");
   stagger(floorTl[4], process.reveal, 0.2, 0.16, 0.9, "power3.out");
   stagger(floorTl[5], records.reveal, 0.15, 0.18, 0.95, "power3.out");
@@ -270,6 +283,7 @@ export async function createEngine(o: EngineOptions): Promise<Engine | null> {
     post.setSize(size.x, size.y);
     mirror.setSize(size.x, size.y);
     air.dustMat.uniforms.uScale.value = renderer.getPixelRatio();
+    assembly.uniforms.uScale.value = renderer.getPixelRatio();
   }
   // the lobby leaves a band of free space between its headline and its copy: the wordmark is framed in it
   function measureGap() {
@@ -297,19 +311,34 @@ export async function createEngine(o: EngineOptions): Promise<Engine | null> {
   signal.addEventListener("abort", () => ro.disconnect());
 
   /* ------------------------------------------------------------------ intro */
+  // The opening, about seven seconds (any scroll, swipe or key after the first second skips to its end):
+  //   0.0  the doors part on the open sky over the roof; the camera dives down the void on a turning spiral, past
+  //        every floor, all of them lit, each one's edge flashing as it goes by
+  //   2.4  a vortex of gold motes is turning round the lobby as the camera comes in low over the floor
+  //   3.2  the motes fly in and settle on the letters; from 4.1 the stone letters materialise under them, a line of
+  //        molten gold along the edge of what has appeared
+  //   4.8  a ring of light runs out across the floor, the lobby's lights come up, the headline arrives
   const introState = { running: false, done: false };
   rig.intro = o.reducedMotion ? 0 : 1;
+  rig.dive = o.reducedMotion ? 1 : 0;
   const tl = gsap.timeline({ paused: true });
-  tl.to(rig, { intro: 0, duration: 3.6, ease: "power3.inOut" }, 0.1);
-  wordmark.letters.forEach((l, i) => tl.to(l, { rise: 1, duration: 1.35, ease: "back.out(1.35)" }, 0.3 + i * 0.085));
-  tl.to(building.floorUniforms.uMzGrid, { value: 1, duration: 3.0, ease: "power2.out" }, 0.05);
-  tl.to(letterMats.lime, { value: 1, duration: 1.4, ease: "power2.inOut" }, 1.5);
+  tl.to(rig, { dive: 1, duration: 4.4, ease: "power2.inOut" }, 0);
+  tl.to(rig, { intro: 0, duration: 2.6, ease: "power2.inOut" }, 3.9);
+  tl.set(assembly.points, { visible: true }, 2.2);
+  tl.to(assembly.uniforms.uMorph, { value: 1, duration: 2.3, ease: "power1.inOut" }, 3.1);
+  tl.to(wordDissolve, { value: 1, duration: 1.7, ease: "power2.inOut" }, 4.1);
+  wordmark.letters.forEach((l, i) => tl.to(l, { rise: 1, duration: 1.5, ease: "power3.out" }, 4.0 + i * 0.05));
+  tl.to(assembly.uniforms.uFade, { value: 1, duration: 1.1, ease: "power2.in" }, 5.3);
+  tl.set(assembly.points, { visible: false }, 6.5);
+  tl.to(building.floorUniforms.uMzWave, { value: 1, duration: 2.6, ease: "power2.out" }, 4.8);
+  tl.to(building.floorUniforms.uMzGrid, { value: 1, duration: 2.8, ease: "power2.out" }, 4.8);
+  tl.to(wordMats.lime, { value: 1, duration: 1.3, ease: "power2.inOut" }, 5.0);
+  tl.call(() => void floorTl[0].play(), [], 4.9);
+  tl.call(() => o.onHero(), [], 4.9);
   tl.eventCallback("onComplete", () => {
     introState.running = false;
     introState.done = true;
   });
-  // the lobby's own lights come up as the wordmark lands
-  tl.call(() => void floorTl[0].play(), [], 2.2);
   // the wordmark's letters wait under the floor until the intro, or stand at once with reduced motion
   if (o.reducedMotion) {
     tl.progress(1);
@@ -321,6 +350,7 @@ export async function createEngine(o: EngineOptions): Promise<Engine | null> {
     if (introState.done) return;
     tl.progress(1);
     floorTl[0].play();
+    o.onHero();
     introState.running = false;
     introState.done = true;
   }
@@ -334,15 +364,15 @@ export async function createEngine(o: EngineOptions): Promise<Engine | null> {
   addEventListener("touchstart", () => scroll.release(), { passive: true, signal });
 
   /* ------------------------------------------------------------------ pointer */
-  let hoveredPlate = -1, hoveredBlock = -1;
+  let hoveredPlate = -1, hoveredBlock = -1, hoveredSalon = -1;
   const plateLocal = new THREE.Vector3();
   const hoverPoint = new THREE.Vector3();
   addEventListener(
     "click",
     (e) => {
-      if (hoveredPlate < 0) return;
+      if (hoveredPlate < 0 && hoveredSalon < 0) return;
       if ((e.target as Element | null)?.closest?.(INTERACTIVE)) return;
-      o.onOpenWork(archive.plates[hoveredPlate].piece.id);
+      o.onOpenWork(hoveredPlate >= 0 ? archive.plates[hoveredPlate].piece.id : salon.frames[hoveredSalon].piece.id);
     },
     { signal },
   );
@@ -384,7 +414,7 @@ export async function createEngine(o: EngineOptions): Promise<Engine | null> {
     }
     // each floor comes in while the camera is within it, and goes back down once the camera has left
     const cy = camera.position.y;
-    for (let i = 0; i < LEVEL_Y.length; i++) {
+    for (let i = 0; i < LEVEL_Y.length && !introState.running; i++) {
       const lo = LEVEL_Y[i] - 2.5, hi = (LEVEL_Y[i + 1] ?? LEVEL_Y[i] + 20) - 1.5;
       const inside = cy > lo && cy < hi && (i > 0 || introState.done);
       const ftl = floorTl[i];
@@ -392,7 +422,11 @@ export async function createEngine(o: EngineOptions): Promise<Engine | null> {
       if (inside && (ftl.reversed() || (!ftl.isActive() && ftl.progress() < 1))) ftl.play();
       else if (!inside && !ftl.reversed() && ftl.progress() > 0) ftl.reverse();
     }
-    for (let i = 1; i < LEVEL_Y.length; i++) building.setLineLime(i, i === level ? light[i].v : 0);
+    for (let i = 1; i < LEVEL_Y.length; i++) {
+      const flash = introState.running ? Math.exp(-(((cy - LEVEL_Y[i]) / 4.5) ** 2)) : 0;
+      building.setLineLime(i, Math.max(i === level ? light[i].v : 0, flash));
+    }
+    assembly.uniforms.uTime.value = time;
     // the elevator's car: the camera's height as a floor number (0 = G … 6 = R), shown on the floor indicator
     let floorF = 0;
     for (let i = 0; i < LEVEL_Y.length - 1; i++) {
@@ -406,6 +440,7 @@ export async function createEngine(o: EngineOptions): Promise<Engine | null> {
     wordmark.group.visible = near(1, 30);
     emblem.group.visible = near(LEVEL_Y[1] + 2);
     archive.group.visible = near(LEVEL_Y[2] + 2);
+    salon.group.visible = near(LEVEL_Y[2] + 6);
     studio.group.visible = near(LEVEL_Y[3] + 2);
     process.group.visible = near(LEVEL_Y[4] + 2);
     records.group.visible = near(LEVEL_Y[5] + 2);
@@ -416,10 +451,13 @@ export async function createEngine(o: EngineOptions): Promise<Engine | null> {
     let hoverX: number | null = null;
     if (pointerOn && t < 0.6 && picker.onPlaneZ(camera, 0.5, hoverPoint) && Math.abs(hoverPoint.y - 1.2) < 2.2) hoverX = hoverPoint.x;
     hoveredPlate = -1;
+    hoveredSalon = -1;
     let lx = 0, ly = 0;
     if (pointerOn && level === 2) {
-      const hit = picker.pick(camera, archive.plates.map((p) => p.image));
-      if (hit) {
+      const hit = picker.pick(camera, [...archive.plates.map((p) => p.image), ...salon.frames.map((f) => f.image)]);
+      const si = hit ? salon.frames.findIndex((f) => f.image === hit.object) : -1;
+      if (si >= 0) hoveredSalon = si;
+      else if (hit) {
         hoveredPlate = archive.plates.findIndex((p) => p.image === hit.object);
         hit.object.worldToLocal(plateLocal.copy(hit.point));
         const p = archive.plates[hoveredPlate];
@@ -433,12 +471,13 @@ export async function createEngine(o: EngineOptions): Promise<Engine | null> {
       if (hit) hoveredBlock = hit.object.userData.block as number;
     }
     callouts.setHot(hoveredBlock >= 0 ? `cap-${hoveredBlock}` : hoveredPlate >= 0 ? `plate-${hoveredPlate}` : "");
-    document.documentElement.classList.toggle("mz-pointing", hoveredPlate >= 0);
+    document.documentElement.classList.toggle("mz-pointing", hoveredPlate >= 0 || hoveredSalon >= 0);
 
     // the set pieces
     wordmark.update(dt, hoverX, 1);
     emblem.update(dt, time, clamp(t / maxT), rig.pointer.sx, rig.pointer.sy, near(LEVEL_Y[1] + 2, 10) ? 1 : 0);
     archive.update(dt, hoveredPlate, lx, ly);
+    salon.update(dt, hoveredSalon);
     records.update();
     beams.update(camera.position, calm ? 0 : time, floorBeam);
     SHARED.uMzSweep.value = calm ? 0 : time;
@@ -467,7 +506,7 @@ export async function createEngine(o: EngineOptions): Promise<Engine | null> {
     // the rush: how fast the camera is moving, felt at the edges of the lens
     const speed = dt > 0 ? camera.position.distanceTo(prevPos) / dt : 0;
     prevPos.copy(camera.position);
-    const want = calm || frameNo < 3 ? 0 : clamp((speed - 5) / 26);
+    const want = calm || frameNo < 3 ? 0 : clamp((speed - 5) / 26) * (introState.running ? 0.75 : 1);
     rush += (want - rush) * damp(want > rush ? 6 : 3, dt);
 
     // the skylight's shadows are worked out again only while the wordmark is moving in the lobby
@@ -540,6 +579,9 @@ export async function createEngine(o: EngineOptions): Promise<Engine | null> {
         return;
       }
       introState.running = true;
+      // the dive shows the whole building lit: every floor's pieces in place (the ones the camera has left go
+      // back down afterwards, unseen)
+      floorTl.forEach((f, i) => i > 0 && f.progress(1));
       tl.time(0);
     },
     goTo(shot: string) {

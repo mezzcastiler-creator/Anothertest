@@ -101,11 +101,11 @@ export function buildWordmark(mats: Mats, clip: THREE.Plane) {
     for (const l of letters) {
       const near = hoverX === null ? 0 : clamp(1 - Math.abs(hoverX - l.x) / 1.6);
       const lift = l.spring.step(near * near * weight, dt);
-      l.mesh.position.y = -cap * 1.3 * (1 - l.rise) * (1 - l.rise) + lift * 0.32;
+      l.mesh.position.y = -0.7 * (1 - l.rise) + lift * 0.32;
       l.mesh.rotation.x = -lift * 0.07;
     }
   }
-  return { group, letters, update, width: total, cap };
+  return { group, letters, update, width: total, cap, track, depth };
 }
 
 /* ===================================================================== M · the brand mark */
@@ -144,6 +144,63 @@ export function buildEmblem(kit: Kit) {
     ringMat.uniforms.uTime.value = time;
   }
   return { group, head, update, reveal, center: head.position };
+}
+
+/** A work on display: its own rounded corners masked (never cropped), sharpened a little (the files are small, as
+    published), unveiled from the bottom behind a fine champagne line, brighter under the pointer, dimmer while
+    another work is being looked at. */
+function imageMaterial(piece: WorkPiece, aspect: number, tex: THREE.Texture | null) {
+  const m = new THREE.ShaderMaterial({
+        fog: true,
+        alphaToCoverage: true,
+        uniforms: THREE.UniformsUtils.merge([
+          THREE.UniformsLib.fog,
+          {
+            tMap: { value: tex },
+            uTexel: { value: new THREE.Vector2(1 / piece.width, 1 / piece.height) },
+            uAspect: { value: aspect },
+            uRadius: { value: piece.radius },
+            uHover: { value: 0 },
+            uShow: { value: 1 },
+            uReveal: { value: 0 },
+            uDim: { value: 0 },
+          },
+        ]),
+        vertexShader: /* glsl */ `
+          varying vec2 vUv;
+          #include <fog_pars_vertex>
+          void main() { vUv = uv; vec4 mvPosition = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mvPosition;
+            #include <fog_vertex>
+          }`,
+        fragmentShader: /* glsl */ `
+          uniform sampler2D tMap; uniform vec2 uTexel; uniform float uAspect, uRadius, uHover, uShow, uReveal, uDim; varying vec2 vUv;
+          #include <fog_pars_fragment>
+          void main() {
+            // the picture's own rounded corners are masked (never cropped): a rounded rectangle of its full size
+            vec2 p = (vUv - 0.5) * vec2(uAspect, 1.0);
+            vec2 halfSize = vec2(uAspect, 1.0) * 0.5;
+            float r = uRadius * uAspect;
+            vec2 q = abs(p) - (halfSize - r);
+            float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
+            float a = 1.0 - smoothstep(-0.003, 0.003, d);
+            // the files are small (as published): drawn larger, they are sharpened a little, never beyond
+            // the range of their neighbours, so nothing rings or glows
+            vec3 c = texture2D(tMap, vUv).rgb;
+            vec3 n = texture2D(tMap, vUv + vec2(0.0, uTexel.y)).rgb, s = texture2D(tMap, vUv - vec2(0.0, uTexel.y)).rgb;
+            vec3 e = texture2D(tMap, vUv + vec2(uTexel.x, 0.0)).rgb, w = texture2D(tMap, vUv - vec2(uTexel.x, 0.0)).rgb;
+            vec3 lo = min(c, min(min(n, s), min(e, w))), hi = max(c, max(max(n, s), max(e, w)));
+            c = clamp(c + (c - (n + s + e + w) * 0.25) * 0.65, lo, hi);
+            // coming in: the picture is unveiled from the bottom behind a fine champagne line
+            float edgeY = uReveal * 1.06 - 0.03;
+            float shown = 1.0 - smoothstep(edgeY - 0.012, edgeY, vUv.y);
+            float line = exp(-abs(vUv.y - edgeY) * 170.0) * step(0.001, uReveal) * (1.0 - step(0.999, uReveal));
+            c = c * shown * (0.96 + 0.1 * uHover) * (1.0 - 0.3 * uDim) * uShow + vec3(1.0, 0.8, 0.48) * line * 1.8;
+            if (a < 0.02 || (shown < 0.01 && line < 0.03)) discard;
+            gl_FragColor = vec4(c, a);
+            #include <fog_fragment>
+          }`,
+      });
+  return m;
 }
 
 /* ===================================================================== 1 · the archive */
@@ -194,61 +251,7 @@ export function buildArchive(pieces: WorkPiece[], textures: Map<string, THREE.Te
     const post = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.5, 0.07), kit.champagne);
     post.position.set(0, 1.27, -0.02);
 
-    const tex = textures.get(piece.id) ?? null;
-    const image = new THREE.Mesh(
-      new THREE.PlaneGeometry(w, h),
-      new THREE.ShaderMaterial({
-        fog: true,
-        alphaToCoverage: true,
-        uniforms: THREE.UniformsUtils.merge([
-          THREE.UniformsLib.fog,
-          {
-            tMap: { value: null },
-            uTexel: { value: new THREE.Vector2(1 / piece.width, 1 / piece.height) },
-            uAspect: { value: w / h },
-            uRadius: { value: piece.radius },
-            uHover: { value: 0 },
-            uShow: { value: 1 },
-            uReveal: { value: 0 },
-            uDim: { value: 0 },
-          },
-        ]),
-        vertexShader: /* glsl */ `
-          varying vec2 vUv;
-          #include <fog_pars_vertex>
-          void main() { vUv = uv; vec4 mvPosition = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mvPosition;
-            #include <fog_vertex>
-          }`,
-        fragmentShader: /* glsl */ `
-          uniform sampler2D tMap; uniform vec2 uTexel; uniform float uAspect, uRadius, uHover, uShow, uReveal, uDim; varying vec2 vUv;
-          #include <fog_pars_fragment>
-          void main() {
-            // the picture's own rounded corners are masked (never cropped): a rounded rectangle of its full size
-            vec2 p = (vUv - 0.5) * vec2(uAspect, 1.0);
-            vec2 halfSize = vec2(uAspect, 1.0) * 0.5;
-            float r = uRadius * uAspect;
-            vec2 q = abs(p) - (halfSize - r);
-            float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
-            float a = 1.0 - smoothstep(-0.003, 0.003, d);
-            // the files are small (as published): drawn larger, they are sharpened a little, never beyond
-            // the range of their neighbours, so nothing rings or glows
-            vec3 c = texture2D(tMap, vUv).rgb;
-            vec3 n = texture2D(tMap, vUv + vec2(0.0, uTexel.y)).rgb, s = texture2D(tMap, vUv - vec2(0.0, uTexel.y)).rgb;
-            vec3 e = texture2D(tMap, vUv + vec2(uTexel.x, 0.0)).rgb, w = texture2D(tMap, vUv - vec2(uTexel.x, 0.0)).rgb;
-            vec3 lo = min(c, min(min(n, s), min(e, w))), hi = max(c, max(max(n, s), max(e, w)));
-            c = clamp(c + (c - (n + s + e + w) * 0.25) * 0.65, lo, hi);
-            // coming in: the picture is unveiled from the bottom behind a fine champagne line
-            float edgeY = uReveal * 1.06 - 0.03;
-            float shown = 1.0 - smoothstep(edgeY - 0.012, edgeY, vUv.y);
-            float line = exp(-abs(vUv.y - edgeY) * 170.0) * step(0.001, uReveal) * (1.0 - step(0.999, uReveal));
-            c = c * shown * (0.96 + 0.1 * uHover) * (1.0 - 0.3 * uDim) * uShow + vec3(1.0, 0.8, 0.48) * line * 1.8;
-            if (a < 0.02 || (shown < 0.01 && line < 0.03)) discard;
-            gl_FragColor = vec4(c, a);
-            #include <fog_fragment>
-          }`,
-      }),
-    );
-    (image.material as THREE.ShaderMaterial).uniforms.tMap.value = tex;
+    const image = new THREE.Mesh(new THREE.PlaneGeometry(w, h), imageMaterial(piece, w / h, textures.get(piece.src) ?? null));
     image.position.z = 0.068;
     image.userData.piece = piece.id;
     const frame = new THREE.Mesh(roundedBlock(w + 0.36, h + 0.36, 0.12, 0.06), kit.champagne);
@@ -453,4 +456,54 @@ export function buildHalo() {
     outer.position.y = y - 0.25 + (calm ? 0 : Math.sin(time * 0.4 + 1.3) * 0.1);
   }
   return { group, update, center: new THREE.Vector3(0, y, 0) };
+}
+
+/* ===================================================================== 1 · the salon wall */
+// Every design piece of the portfolio, hung salon-style in small champagne frames on the emerald wall, above and
+// behind the five featured works: the whole collection, the way a museum shows one.
+export interface SalonFrame {
+  piece: WorkPiece;
+  group: THREE.Group;
+  image: THREE.Mesh;
+  hover: Spring;
+  base: THREE.Vector3;
+}
+
+export function buildSalon(pieces: WorkPiece[], textures: Map<string, THREE.Texture>, kit: Kit, wallR: number, heading: number) {
+  const group = new THREE.Group();
+  const y0 = LEVEL_Y[2];
+  const cols = Math.ceil(pieces.length / 2);
+  const step = 0.19; // radians between columns
+  const frames: SalonFrame[] = pieces.map((piece, i) => {
+    const row = i % 2, col = Math.floor(i / 2);
+    const h = 1.62 + (col % 3 === 1 ? 0.18 : 0);
+    const w = (h * piece.width) / piece.height;
+    const th = heading + (col - (cols - 1) / 2) * step;
+    const r = wallR - 0.12;
+    const y = y0 + (row === 0 ? 7.25 : 9.35) + ((col * 37) % 5) * 0.06 - (row === 0 ? 0 : 0.05);
+    const g = new THREE.Group();
+    g.position.set(Math.cos(th) * r, y, Math.sin(th) * r);
+    g.lookAt(0, y, 0);
+    const frame = new THREE.Mesh(roundedBlock(w + 0.16, h + 0.16, 0.06, 0.04), kit.champagne);
+    const image = new THREE.Mesh(new THREE.PlaneGeometry(w, h), imageMaterial(piece, w / h, textures.get(piece.src) ?? null));
+    image.position.z = 0.035;
+    image.userData.piece = piece.id;
+    const lift = new THREE.Group();
+    lift.add(frame, image);
+    g.add(lift);
+    group.add(g);
+    return { piece, group: lift, image, hover: new Spring(150, 16), base: g.position.clone() };
+  });
+  const reveal: Reveal[] = frames.map(() => ({ v: 0 }));
+  function update(dt: number, hovered: number) {
+    frames.forEach((f, i) => {
+      const hv = f.hover.step(i === hovered ? 1 : 0, dt);
+      f.group.position.z = hv * 0.25;
+      f.group.scale.setScalar(1 + hv * 0.06);
+      const u = (f.image.material as THREE.ShaderMaterial).uniforms;
+      u.uReveal.value = reveal[i].v;
+      u.uHover.value = hv;
+    });
+  }
+  return { group, frames, update, reveal };
 }

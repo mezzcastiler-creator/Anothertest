@@ -45,7 +45,7 @@ export const SHOTS: Shot[] = [
   { name: "about", pos: [-2.6, Y[1] + 2.15, 1.7], target: [E + 4.6, Y[1] + 2.45, 0], fov: 37, sx: 0.2, sy: 0.02, lift: 0.04, fit: 0.75, level: 1 },
   { pos: [2.2, Y[1] + 5.6, 2.8], target: [4, Y[2] - 0.4, -4], fov: 48, sx: 0, sy: 0, lift: 0, fit: 0.3, roll: -0.04, level: 1 },
   { pos: [0.8, Y[2] + 0.9, 4.6], target: [-1, Y[2] + 2.2, -10], fov: 46, sx: 0.05, sy: 0, lift: 0, fit: 0.4, roll: 0.02, level: 2 },
-  { name: "work", pos: [-1.6, Y[2] + 3.0, 6.6], target: [-1.2, Y[2] + 2.3, -E - 3], fov: 44, sx: 0.21, sy: 0.02, lift: 0.04, fit: 0.9, level: 2 },
+  { name: "work", pos: [-1.6, Y[2] + 3.3, 7.4], target: [-1.2, Y[2] + 4.3, -E - 3], fov: 50, sx: 0.21, sy: 0.02, lift: 0.04, fit: 0.9, level: 2 },
   // the five plates: positions are filled in from the archive's own layout (see framePlates)
   { name: "work-0", pos: [0, 0, 0], target: [0, 0, 0], fov: 36, sx: 0.17, sy: 0, lift: 0.04, fit: 0.65, level: 2 },
   { name: "work-1", pos: [0, 0, 0], target: [0, 0, 0], fov: 36, sx: 0.17, sy: 0, lift: 0.04, fit: 0.65, level: 2 },
@@ -67,8 +67,16 @@ export const SHOTS: Shot[] = [
   { name: "contact", pos: [0, Y[6] + 2.8, 15.5], target: [0, Y[6] + 5.6, 0], fov: 46, sx: 0, sy: 0.2, lift: 0.04, fit: 0.45, level: 6 },
 ];
 
-/** The opening shot the intro pulls back from: low and close to the wordmark. */
-export const INTRO_SHOT: Shot = { pos: [1.4, 0.85, 7.4], target: [0.2, 1.4, 0], fov: 50, sx: 0, sy: 0.02, lift: 0, fit: 0.8, roll: -0.05, level: 0 };
+/** The opening flight: from the open sky above the roof, the camera dives down the void on a spiral, past every
+    floor, and comes in low over the lobby floor to the wordmark; the path then hands over to the lobby shot. */
+const DIVE_POS = [
+  [0, 98, 15], [3.2, 80, 1.8], [-2.8, 61, 2.4], [2.4, 42, -2.4], [-1.9, 23, 2.2], [0.6, 11, 3.2], [0.4, 3.4, 7.6], [0.9, 1.15, 10.8],
+].map(([x, y, z]) => new THREE.Vector3(x, y, z));
+const DIVE_TARGET = [
+  [0, 72, -1], [-1.2, 60, -2.2], [1.2, 41, 1.4], [-1.1, 22, 1.2], [0.8, 6, -0.8], [0, 2.4, -0.4], [0, 1.6, 0], [0.1, 1.5, 0],
+].map(([x, y, z]) => new THREE.Vector3(x, y, z));
+const DIVE = new THREE.CatmullRomCurve3(DIVE_POS, false, "centripetal");
+const DIVE_AT = new THREE.CatmullRomCurve3(DIVE_TARGET, false, "centripetal");
 
 /** Each anchor's place along the path: anchors are 0, 1, 2…; vias sit evenly between their neighbours. */
 export function pathTimes(shots: Shot[]) {
@@ -102,7 +110,8 @@ export class Rig {
   private iT = new THREE.Vector3();
   readonly target = new THREE.Vector3();
   readonly pointer = { x: 0, y: 0, sx: 0, sy: 0 };
-  intro = 0; // 1: the opening shot, 0: the path
+  intro = 0; // 1: the opening flight, 0: the path (the hand-over between them)
+  dive = 1; // how far along the opening flight the camera is (0 high above the roof … 1 at the wordmark)
   /** the free space between the lobby's headline and its copy: its middle and its height, as shares of the screen's height */
   gap: { c: number; h: number } | null = null;
   calm = false;
@@ -158,17 +167,17 @@ export class Rig {
     this.level = f < 0.5 ? a.level : b.level;
 
     if (this.intro > 0) {
-      const s = INTRO_SHOT, m = this.intro;
-      this.iP.set(...s.pos);
-      this.iT.set(...s.target);
+      const m = smooth(this.intro), d = clamp(this.dive);
+      DIVE.getPoint(d, this.iP);
+      DIVE_AT.getPoint(d, this.iT);
       this.p.lerp(this.iP, m);
       this.q.lerp(this.iT, m);
-      fov = lerp(fov, s.fov, m);
-      sx = lerp(sx, s.sx, m);
-      sy = lerp(sy, s.sy, m);
-      lift = lerp(lift, s.lift, m);
-      fit = lerp(fit, s.fit, m);
-      roll = lerp(roll, s.roll ?? 0, m);
+      fov = lerp(fov, lerp(66, 50, smooth(d)), m);   // wide high up, closing in as it lands
+      sx = lerp(sx, 0, m);
+      sy = lerp(sy, 0, m);
+      lift = lerp(lift, 0, m);
+      fit = lerp(fit, 0.5, m);
+      roll = lerp(roll, Math.sin(d * Math.PI * 1.6) * 0.32 * (1 - d) - 0.04 * d, m);   // a turning dive that levels out
     }
 
     // narrow screens: a wider lens, and a little further back along the line of sight, so the subject stays whole

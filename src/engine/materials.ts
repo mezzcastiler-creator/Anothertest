@@ -221,6 +221,7 @@ export function lobbyFloorMaterial(octaves: number) {
     uMzReflM: { value: new THREE.Matrix4() },
     uMzRefl: { value: 0 },
     uMzGrid: { value: 0 },
+    uMzWave: { value: 0 },
   };
   const m = new THREE.MeshStandardMaterial({ color: "#3e362e", roughness: 0.2, metalness: 0, envMapIntensity: 0.6 });
   m.onBeforeCompile = (sh) => {
@@ -230,7 +231,7 @@ export function lobbyFloorMaterial(octaves: number) {
       .replace("#include <common>", "#include <common>\nuniform mat4 uMzReflM;\nvarying vec4 vMzR;")
       .replace("#include <project_vertex>", "#include <project_vertex>\nvMzR = uMzReflM * modelMatrix * vec4(transformed, 1.0);");
     sh.fragmentShader = sh.fragmentShader
-      .replace("#include <common>", "#include <common>\nuniform sampler2D tMzRefl;\nuniform float uMzRefl, uMzGrid;\nvarying vec4 vMzR;")
+      .replace("#include <common>", "#include <common>\nuniform sampler2D tMzRefl;\nuniform float uMzRefl, uMzGrid, uMzWave;\nvarying vec4 vMzR;")
       .replace(
         "#include <map_fragment>",
         `#include <map_fragment>
@@ -258,6 +259,13 @@ export function lobbyFloorMaterial(octaves: number) {
           float line = 1.0 - smoothstep(0.0, w, min(g.x, g.y));
           float reach = 1.0 - smoothstep(uMzGrid * 44.0 - 5.0, uMzGrid * 44.0, r);
           totalEmissiveRadiance += vec3(0.85, 0.7, 0.42) * line * 0.07 * reach * exp(-r * 0.04);
+          // the landing: a ring of light runs out from the wordmark across the floor, lime at its leading edge
+          if (uMzWave > 0.001 && uMzWave < 0.999) {
+            float rw = uMzWave * 52.0, d = r - rw;
+            float ring = exp(-d * d / 2.2) * (1.0 - uMzWave);
+            float lead = exp(-pow(d - 0.9, 2.0) / 0.08) * (1.0 - uMzWave);
+            totalEmissiveRadiance += vec3(1.0, 0.78, 0.45) * ring * 2.4 + vec3(0.78, 1.0, 0.26) * lead * 1.6 + vec3(0.85, 0.7, 0.42) * line * smoothstep(rw, rw - 6.0, r) * (1.0 - uMzWave) * 0.6;
+          }
           // the mirror: the room drawn from under the floor, smeared a little along the view, faint looking down
           vec2 ruv = vMzR.xy / vMzR.w;
           float cosT = clamp(dot(normalize(vNormal), normalize(vViewPosition)), 0.0, 1.0);
@@ -273,8 +281,36 @@ export function lobbyFloorMaterial(octaves: number) {
   return { material: m, uniforms: u };
 }
 
-/** Extruded letters and numerals: polished ivory limestone faces, champagne-gold metal sides, a lime glow at their feet. */
-export function letterMaterials(octaves: number) {
+/** Letters that materialise: below the `dissolve` level they are not there yet, and along the edge of what has
+    appeared a fine line of molten gold burns. At 1 they are whole. (A shader patch added to a built-in material.) */
+function withDissolve(m: THREE.MeshStandardMaterial, dissolve: { value: number }) {
+  const before = m.onBeforeCompile.bind(m);
+  m.onBeforeCompile = (sh, r) => {
+    before(sh, r);
+    sh.uniforms.uMzDissolve = dissolve;
+    sh.fragmentShader = sh.fragmentShader
+      .replace("#include <common>", "#include <common>\nuniform float uMzDissolve;")
+      .replace(
+        "#include <map_fragment>",
+        `#include <map_fragment>
+        float mzDn = mzNoise(vMzW * 2.4 + 3.0) * 0.7 + mzNoise(vMzW * 9.0) * 0.3;
+        float mzEdge = mzDn + vMzW.y * 0.06 - (1.12 - uMzDissolve * 1.3);
+        if (uMzDissolve < 0.999 && mzEdge < 0.0) discard;`,
+      )
+      .replace(
+        "#include <emissivemap_fragment>",
+        `#include <emissivemap_fragment>
+        if (uMzDissolve < 0.999) totalEmissiveRadiance += vec3(1.0, 0.72, 0.32) * 6.0 * (1.0 - smoothstep(0.0, 0.06, mzEdge));`,
+      );
+  };
+  const key = m.customProgramCacheKey.bind(m);
+  m.customProgramCacheKey = () => key() + "-dissolve";
+  return m;
+}
+
+/** Extruded letters and numerals: polished ivory limestone faces, champagne-gold metal sides, a lime glow at their feet.
+    With `dissolve`, they materialise (the wordmark in the opening). */
+export function letterMaterials(octaves: number, dissolve?: { value: number }) {
   const lime = { value: 0 };
   const face = new THREE.MeshStandardMaterial({ color: "#e4d8c1", roughness: 0.32, metalness: 0, envMapIntensity: 0.9 });
   face.onBeforeCompile = (sh) => {
@@ -300,6 +336,10 @@ export function letterMaterials(octaves: number) {
   };
   face.customProgramCacheKey = () => `mz-letter-face-${octaves}`;
   const side = metalMaterial({ color: PALETTE.champagne, roughness: 0.36, brushed: 0.8, sweep: 0.4 }, octaves);
+  if (dissolve) {
+    withDissolve(face, dissolve);
+    withDissolve(side, dissolve);
+  }
   return { face, side, lime };
 }
 

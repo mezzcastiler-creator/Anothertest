@@ -106,9 +106,11 @@ export function buildBuilding(octaves: number) {
   const slabs: THREE.Mesh[] = [];
   const fasciaGeo = extrudeRing(HOLE + 0.35, HOLE - 0.06, 0.44);
   const nosingGeo = extrudeRing(HOLE + 0.14, HOLE - 0.025, 0.045);
+  // the roof is a terrace: darker stone, with champagne inlay lines (its seams) that read from the sky
+  const terrace = stoneMaterial({ color: "#4f463c", roughness: 0.5, grain: 0.8, scale: 2.4, seams: -1.6, veins: 0.2, envMapIntensity: 0.8 }, octaves);
   LEVEL_Y.forEach((y, i) => {
     if (i === 0) return;
-    const m = new THREE.Mesh(slabGeo, [limestone, edgeStone]); // caps (top and underside), side walls
+    const m = new THREE.Mesh(slabGeo, [i === LEVEL_Y.length - 1 ? terrace : limestone, edgeStone]); // caps (top and underside), side walls
     m.position.y = y - THICK;
     m.castShadow = true;
     m.receiveShadow = true;

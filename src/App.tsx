@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Engine } from "./engine";
-import { LEVELS } from "./content/site";
+import { ALL_MEDIA, DESIGNS, LEVELS, WORKS, type WorkPiece } from "./content/site";
 import { Preloader } from "./components/Preloader";
 import { Elevator, Nav } from "./components/Nav";
 import { Pins } from "./components/Pins";
-import { Lightbox } from "./components/Lightbox";
+import { Lightbox, type Viewing } from "./components/Lightbox";
+import { Cursor } from "./components/Cursor";
 import { About, Capabilities, Contact, Lobby, Records, Work, Workflow } from "./components/Sections";
 
 // One fixed WebGL canvas (the building) under the page's ordinary, scrolling
@@ -25,7 +26,7 @@ export function App() {
   const [gl, setGl] = useState<Gl>("pending");
   const [load, setLoad] = useState(0);
   const [level, setLevel] = useState(0);
-  const [piece, setPiece] = useState<string | null>(null);
+  const [view, setView] = useState<Viewing | null>(null);
   const [reduced] = useState(() => matchMedia("(prefers-reduced-motion: reduce)").matches);
 
   useEffect(() => {
@@ -41,7 +42,16 @@ export function App() {
           cancelled: cancelled.signal,
           onLoad: setLoad,
           onLevel: setLevel,
-          onOpenWork: setPiece,
+          onOpenWork: (id) => {
+            // a featured work opens with the other featured works; a piece from the salon wall, with the collection
+            const inWorks = WORKS.findIndex((w) => w.id === id);
+            if (inWorks >= 0) return setView({ set: WORKS, index: inWorks, label: "Featured" });
+            const inDesigns = DESIGNS.findIndex((w) => w.id === id);
+            if (inDesigns >= 0) return setView({ set: DESIGNS, index: inDesigns, label: "Creative output" });
+            const any = ALL_MEDIA.findIndex((w) => w.id === id);
+            if (any >= 0) setView({ set: ALL_MEDIA, index: any });
+          },
+          onHero: () => document.documentElement.classList.add("hero-in"),
         }),
       )
       .then((e) => {
@@ -109,8 +119,14 @@ export function App() {
     [reduced],
   );
 
-  const opened = useCallback(() => engine.current?.intro(), []);
-  const closePiece = useCallback(() => setPiece(null), []);
+  const opened = useCallback(() => {
+    // without the 3D layer (or without motion) the headline comes in as the doors part
+    if (!engine.current || reduced) document.documentElement.classList.add("hero-in");
+    engine.current?.intro();
+  }, [reduced]);
+  const open = useCallback((set: WorkPiece[], index: number, label?: string) => setView({ set, index, label }), []);
+  const close = useCallback(() => setView(null), []);
+  const step = useCallback((index: number) => setView((v) => (v ? { ...v, index } : v)), []);
 
   // arriving on a floor link (#work…): go there once the building is up
   useEffect(() => {
@@ -132,13 +148,14 @@ export function App() {
       <main className="floors">
         <Lobby onGo={go} />
         <About />
-        <Work onOpen={setPiece} />
-        <Capabilities />
+        <Work onOpen={open} />
+        <Capabilities reduced={reduced} />
         <Workflow />
-        <Records />
+        <Records onOpen={open} />
         <Contact onGo={go} />
       </main>
-      <Lightbox id={piece} onClose={closePiece} onStep={setPiece} />
+      <Lightbox view={view} onClose={close} onStep={step} />
+      <Cursor />
       <Preloader progress={gl === "off" ? 1 : load} ready={gl !== "pending"} reduced={reduced} onOpen={opened} />
     </>
   );

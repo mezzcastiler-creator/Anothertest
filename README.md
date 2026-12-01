@@ -22,6 +22,19 @@ outside, and ceiling fixtures whose beams fall through the haze. Arriving on a f
 come in one after another (a GSAP timeline per floor, reversed when you leave); between floors the camera cranes up
 through the opening on a gentle arc.
 
+**The opening.** Bronze elevator doors carry the brand mark, its ring filling in lime as the building loads and the
+floors lighting from G to R. The doors part high above the roof: the camera dives down the void on a turning spiral
+past every floor (each edge flashing as it passes), comes in low over the lobby through a vortex of gold motes that
+fly in and settle on the letters of MEZZANIN, the stone letters materialise behind a line of molten gold, a ring of
+light runs out across the polished floor, and the headline rises word by word.
+
+**Everything from the portfolio** is here: the five featured works on pedestals, all fourteen design pieces hung
+salon-style on the emerald wall and in a reel (with the full design board), the collaborations with their taglines
+and badges, the service scenes (the day's schedule, the community chat, the content calendar), all 37 tools and
+platforms on a 3D sphere you can spin (or as a grid, filtered by tools or platforms), the in-person photos, social
+posts and programme messages (with their boards), training, testimonials, and the "Tell me what you need" message
+composer.
+
 Everything is free and open source: React, Vite, TypeScript, three.js and GSAP, with the portfolio's own OFL typefaces
 self-hosted. No paid APIs, assets or services. The architecture, materials, light and atmosphere are procedural (no
 texture downloads); the only images are the five curated work samples (~100 KB in total).
@@ -39,7 +52,9 @@ npm run lint
 ## Where things are
 
 ```
-src/content/site.ts          every word on the page, and the five work samples (edit here)
+src/content/site.ts          every word on the page, and every picture with its title and alt text (edit here)
+src/content/tools.json       the 37 tools and platforms (logos and colours), from tools/extract_portfolio.py
+src/content/media.json       the pixel size of every picture in public/media/
 src/components/              the copy layer: sections, nav + elevator, preloader doors, lightbox, callouts
 src/styles/                  tokens (brand colours, fonts), global type, section layouts and breakpoints
 src/engine/index.ts          the one render loop: scroll → camera → scene → lens
@@ -51,13 +66,16 @@ src/engine/post.ts           the lens: HDR bloom, motion "rush", vignette, grain
 src/engine/quality.ts        quality tiers and the frame-rate monitor
 src/engine/pins.ts           callouts pinned to 3D points, and pointer picking
 tools/extract_glyphs.py      rebuilds src/engine/data/glyphs.json from the brand display font
-public/works/                the five curated work samples
+tools/extract_portfolio.py   copies the portfolio's own media and tool logos into public/ (from a saved copy of it)
+public/media/                every work sample, board, photo, post and programme message from the portfolio
+public/tools/                the raster tool logos
 ```
 
 ### Editing content
 
-All copy is in `src/content/site.ts`. To change a work sample, replace its file in `public/works/` and update its entry
-in `WORKS` (size, a short factual title and note, and alt text). `radius` is the rounded corner already baked into the
+All copy is in `src/content/site.ts`. Pictures live in `public/media/`; each has an entry (`WORKS` for the five on
+pedestals, `DESIGNS`, `BOARDS`, `PROOF`) with a short factual title, a note and alt text; their pixel sizes are read
+from `media.json`. `radius` is the rounded corner already baked into the
 file, as a share of its width: it is masked when shown, never cropped.
 
 ### How the scroll drives the camera
