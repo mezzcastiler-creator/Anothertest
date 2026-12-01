@@ -9,7 +9,7 @@ import "@fontsource/instrument-sans/latin-600.css";
 import "@fontsource/dm-mono/latin-400.css";
 import "./styles/tokens.css";
 import "./styles/global.css";
-import "./styles/sections.css";
+import "./styles/site.css";
 import { App } from "./App";
 
 const root = document.getElementById("root");

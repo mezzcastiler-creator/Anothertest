@@ -99,17 +99,13 @@ export function Toolkit({ reduced }: { reduced: boolean }) {
   return (
     <div className="toolkit3d">
       <div className="toolkit3d__head">
-        <p className="eyebrow mono">
-          <span className="eyebrow__level">{TOOLKIT_COPY.eyebrow}</span>
-          <span className="eyebrow__rule" aria-hidden="true" />
-          <span>
-            {TOOLKIT.filter((t) => t.group === "tool").length} tools · {TOOLKIT.filter((t) => t.group === "platform").length} platforms
-          </span>
+        <p className="label head__label">
+          {TOOLKIT_COPY.eyebrow} · {TOOLKIT.filter((t) => t.group === "tool").length} tools · {TOOLKIT.filter((t) => t.group === "platform").length} platforms
         </p>
-        <h3 className="title title--small">
-          {TOOLKIT_COPY.title[0]} <em>{TOOLKIT_COPY.title[1]}</em>
-        </h3>
-        <p className="body">{TOOLKIT_COPY.lede}</p>
+        <h2 className="display head__title">
+          {TOOLKIT_COPY.title[0]} <em className="serif">{TOOLKIT_COPY.title[1]}</em>
+        </h2>
+        <p className="lede">{TOOLKIT_COPY.lede}</p>
         <div className="toolkit3d__controls">
           <div className="segmented" role="group" aria-label="Show">
             {(["all", "tool", "platform"] as Filter[]).map((f) => (
@@ -127,7 +123,7 @@ export function Toolkit({ reduced }: { reduced: boolean }) {
             </button>
           </div>
         </div>
-        <p className="fine">{TOOLKIT_COPY.note}</p>
+        <p className="fine label">{TOOLKIT_COPY.note}</p>
       </div>
       <div className={`toolkit3d__stage toolkit3d__stage--${view}`} ref={stage} data-cursor={view === "orbit" ? "drag" : undefined}>
         {view === "orbit" ? <span className="toolkit3d__count" aria-hidden="true">{count}</span> : null}

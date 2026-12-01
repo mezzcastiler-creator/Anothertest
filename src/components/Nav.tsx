@@ -1,100 +1,68 @@
-import type { Ref } from "react";
-import { LEVELS, PROFILE } from "../content/site";
+import { useEffect, useState } from "react";
+import { PROFILE } from "../content/site";
+import { lockScroll } from "../film/scroll";
 
-// The top bar (links to the floors) and the elevator: a floor indicator down
-// the right edge whose car follows the camera's height in the building.
+// The bar along the top: the wordmark and the chapters, drawn in "difference" (the whole bar is blended with
+// the page under it) so they read over the film, the paper and the ink alike; the call to talk sits apart, in lime.
+// On phones the chapters fold into a full-screen menu.
 
 const LINKS = [
   { id: "about", label: "About" },
   { id: "work", label: "Work" },
-  { id: "capabilities", label: "Capabilities" },
-  { id: "workflow", label: "Workflow" },
-] as const;
+  { id: "services", label: "Services" },
+  { id: "process", label: "Process" },
+  { id: "contact", label: "Contact" },
+];
 
-interface NavProps {
-  level: number;
-  onGo: (id: string) => void;
-}
-
-export function Nav({ level, onGo }: NavProps) {
-  const current = LEVELS[level]?.id;
+export function Nav({ onGo }: { onGo: (id: string) => void }) {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    lockScroll(open);
+    document.documentElement.classList.toggle("has-menu", open);
+    if (!open) return;
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    addEventListener("keydown", esc);
+    return () => removeEventListener("keydown", esc);
+  }, [open]);
+  const go = (id: string) => {
+    // (the menu holds the page still while it is open: let it go first, then travel)
+    if (open) {
+      setOpen(false);
+      setTimeout(() => onGo(id), 60);
+    } else onGo(id);
+  };
   return (
-    <header className="nav">
-      <a
-        className="nav__logo"
-        href="#lobby"
-        aria-label={`${PROFILE.wordmark} — back to the lobby`}
-        onClick={(e) => {
-          e.preventDefault();
-          onGo("lobby");
-        }}
-      >
-        <span className="nav__mark" aria-hidden="true">
-          M
-        </span>
-        <span className="nav__word">
+    <>
+      <header className="nav">
+        <a className="nav__brand" href="#top" onClick={(e) => (e.preventDefault(), go("top"))} aria-label={`${PROFILE.wordmark}, back to the top`}>
           {PROFILE.wordmark}
           <sup>®</sup>
-        </span>
+        </a>
+        <nav className="nav__links" aria-label="Chapters">
+          {LINKS.map((l) => (
+            <a key={l.id} href={`#${l.id}`} onClick={(e) => (e.preventDefault(), go(l.id))}>
+              {l.label}
+            </a>
+          ))}
+        </nav>
+        <button type="button" className="nav__menu label" aria-expanded={open} aria-controls="menu" onClick={() => setOpen((o) => !o)}>
+          {open ? "Close" : "Menu"}
+        </button>
+      </header>
+      <a className="pill pill--lime nav-cta" href="#contact" onClick={(e) => (e.preventDefault(), go("contact"))}>
+        Let’s talk <span aria-hidden="true">↗</span>
       </a>
-      <nav className="nav__links" aria-label="Floors">
-        {LINKS.map((l) => (
-          <a
-            key={l.id}
-            href={`#${l.id}`}
-            aria-current={current === l.id ? "true" : undefined}
-            onClick={(e) => {
-              e.preventDefault();
-              onGo(l.id);
-            }}
-          >
-            {l.label}
-          </a>
-        ))}
-      </nav>
-      <a
-        className="pill pill--lime nav__cta"
-        href="#contact"
-        onClick={(e) => {
-          e.preventDefault();
-          onGo("contact");
-        }}
-      >
-        Contact
-      </a>
-    </header>
-  );
-}
-
-interface ElevatorProps {
-  level: number;
-  onGo: (id: string) => void;
-  railRef: Ref<HTMLDivElement>;
-}
-
-export function Elevator({ level, onGo, railRef }: ElevatorProps) {
-  return (
-    <aside className="elevator" aria-label="Elevator">
-      <p className="elevator__now mono" aria-live="polite">
-        <span>Level</span> <b>{LEVELS[level]?.mark ?? "G"}</b>
-        <span className="elevator__name">{LEVELS[level]?.name}</span>
-      </p>
-      <div className="elevator__shaft" ref={railRef}>
-        <span className="elevator__car" aria-hidden="true" />
-        <ol className="elevator__stops">
-          {[...LEVELS].reverse().map((l) => {
-            const i = LEVELS.indexOf(l);
-            return (
-              <li key={l.id}>
-                <button type="button" className={i === level ? "is-here" : undefined} aria-current={i === level ? "true" : undefined} onClick={() => onGo(l.id)} aria-label={`Level ${l.mark}, ${l.name}`}>
-                  <span className="mono">{l.mark}</span>
-                  <em>{l.name}</em>
-                </button>
-              </li>
-            );
-          })}
-        </ol>
+      <div className={`menu${open ? " is-open" : ""}`} id="menu" hidden={!open}>
+        <nav aria-label="Chapters">
+          {LINKS.map((l, i) => (
+            <a key={l.id} href={`#${l.id}`} onClick={(e) => (e.preventDefault(), go(l.id))} style={{ ["--i" as string]: i }}>
+              <span className="label">0{i + 1}</span>
+              <b className="display">{l.label}</b>
+            </a>
+          ))}
+        </nav>
+        <p className="label">{PROFILE.status}</p>
       </div>
-    </aside>
+    </>
   );
 }

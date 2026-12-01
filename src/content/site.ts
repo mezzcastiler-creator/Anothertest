@@ -244,19 +244,6 @@ export const CONTACTS = [
   { label: "Call", value: "+63 927 011 8379", href: "tel:+639270118379", logo: "" },
 ];
 
-/* The building: one floor per section, from the lobby up to the roof. */
-export const LEVELS = [
-  { id: "lobby", mark: "G", name: "Lobby" },
-  { id: "about", mark: "M", name: "Mezzanine" },
-  { id: "work", mark: "1", name: "Archive" },
-  { id: "capabilities", mark: "2", name: "Studio" },
-  { id: "workflow", mark: "3", name: "Process" },
-  { id: "records", mark: "4", name: "Records" },
-  { id: "contact", mark: "R", name: "Rooftop" },
-] as const;
-
-export type LevelId = (typeof LEVELS)[number]["id"];
-
 /* ===================================================================== everything else from the portfolio */
 // The rest of the portfolio's media, in the groups it shows them in. Titles say only what each image shows.
 const SIZES = sizes as Record<string, number[]>;

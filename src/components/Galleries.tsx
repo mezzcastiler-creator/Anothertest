@@ -24,7 +24,7 @@ function Shot({ piece, onOpen, className = "", sizes }: { piece: WorkPiece; onOp
         />
       </span>
       <span className="shot__cap">
-        <span className="mono">{piece.kind}</span>
+        <span className="label">{piece.kind}</span>
         <b>{piece.title}</b>
       </span>
     </button>
@@ -82,13 +82,9 @@ export function DesignReel({ onOpen }: { onOpen: Open }) {
   return (
     <div className="designs" data-reveal>
       <div className="designs__head">
-        <p className="eyebrow mono">
-          <span className="eyebrow__level">The full collection</span>
-          <span className="eyebrow__rule" aria-hidden="true" />
-          <span>{DESIGNS.length} pieces</span>
-        </p>
-        <h3 className="title title--small">
-          Every piece, <em>on the wall.</em>
+        <p className="label">The full collection · {DESIGNS.length} pieces</p>
+        <h3 className="display sub-title">
+          Every piece, <em className="serif">on the wall.</em>
         </h3>
         <p className="body">Original campaign graphics, educational posts, announcements, and community content created across project collaborations. Tap any piece to view it.</p>
         <button type="button" className="pill pill--ghost" onClick={() => onOpen(BOARDS, 0, "Board")} data-cursor="view">
@@ -108,19 +104,21 @@ export function ProofGallery({ onOpen }: { onOpen: Open }) {
   const c = PROOF_COPY;
   return (
     <div className="proof">
-      <div className="proof__head" data-reveal>
-        <p className="eyebrow mono">
-          <span className="eyebrow__level">{c.eyebrow}</span>
+      <header className="head" data-reveal>
+        <p className="label head__label">
+          <span className="head__num">05</span>
+          <span className="head__rule" aria-hidden="true" />
+          {c.eyebrow}
         </p>
-        <h3 className="title">
-          {c.title[0]} <em>{c.title[1]}</em>
-        </h3>
-        <p className="lede">{c.lede}</p>
-      </div>
+        <h2 className="display head__title">
+          {c.title[0]} <em className="serif">{c.title[1]}</em>
+        </h2>
+        <p className="lede head__lede">{c.lede}</p>
+      </header>
 
       <div className="proof__group" data-reveal>
         <div className="proof__text">
-          <h4>{c.photos.title}</h4>
+          <h3 className="proof__h">{c.photos.title}</h3>
           <p className="body">{c.photos.text}</p>
         </div>
         <div className="proof__photos">
@@ -132,7 +130,7 @@ export function ProofGallery({ onOpen }: { onOpen: Open }) {
 
       <div className="proof__group" data-reveal>
         <div className="proof__text">
-          <h4>{c.posts.title}</h4>
+          <h3 className="proof__h">{c.posts.title}</h3>
           <p className="body">{c.posts.text}</p>
           <button type="button" className="pill pill--ghost pill--small" onClick={() => onOpen(BOARDS, 2, "Board")} data-cursor="view">
             Events board ⤢
@@ -147,7 +145,7 @@ export function ProofGallery({ onOpen }: { onOpen: Open }) {
 
       <div className="proof__group proof__group--wide" data-reveal>
         <div className="proof__text">
-          <h4>{c.programs.title}</h4>
+          <h3 className="proof__h">{c.programs.title}</h3>
           <p className="body">{c.programs.text}</p>
           <button type="button" className="pill pill--ghost pill--small" onClick={() => onOpen(BOARDS, 1, "Board")} data-cursor="view">
             Programs board ⤢

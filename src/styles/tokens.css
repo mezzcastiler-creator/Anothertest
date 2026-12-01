@@ -1,38 +1,43 @@
-/* The MEZZANIN identity, taken from the existing portfolio: warm near-black,
-   paper cream, one lime accent; Bricolage Grotesque for display, Instrument
-   Serif italic for the accent word, Instrument Sans for text, DM Mono for labels. */
+/* MEZZANIN, as an editorial film: warm paper and deep ink, one lime accent (the portfolio's own), set in Bricolage
+   Grotesque (display), Instrument Serif italic (the accent word), Instrument Sans (text) and DM Mono (labels). */
 :root {
-  --bg: #0d0b09;
-  --bg2: #15120e;
-  --card: #1a1611;
-  --ink: #f4efe4;
-  --muted: #aaa193;
-  --faint: rgba(244, 239, 228, 0.13);
-  --whisper: rgba(244, 239, 228, 0.38);
+  --paper: #f2eee6;
+  --paper-2: #e8e2d7;
+  --ink: #0e0d0b;
+  --ink-2: #161512;
+  --ink-3: #1f1d19;
+  --ivory: #f2eee6;
   --lime: #c8ff42;
-  --lime-dim: rgba(200, 255, 66, 0.16);
-  /* the museum palette: champagne gold, bronze, emerald, teal (lime stays the signature accent) */
-  --champagne: #e3c690;
-  --gold: #cfa968;
-  --bronze: #c48a55;
-  --emerald: #6cc4a1;
-  --teal: #7cc8c3;
-  --hair: rgba(227, 198, 144, 0.2);
-  --glass: rgba(22, 18, 14, 0.78);
-  --accent: var(--champagne);
-  --title-accent: var(--champagne);
-  --shade: rgba(13, 11, 9, 0.82);
-  --shade-soft: rgba(13, 11, 9, 0.45);
-  --shade-none: rgba(13, 11, 9, 0);
+  --lime-dim: rgba(200, 255, 66, 0.18);
 
   --display: "Bricolage Grotesque", "Arial Black", Arial, sans-serif;
   --serif: "Instrument Serif", Georgia, serif;
   --sans: "Instrument Sans", system-ui, Arial, sans-serif;
   --mono: "DM Mono", ui-monospace, monospace;
 
-  --gutter: clamp(18px, 4.2vw, 64px);
-  --nav-h: 76px;
-  --col: min(34rem, 44vw);
+  --gutter: clamp(18px, 4vw, 64px);
+  --nav-h: 72px;
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
-  --radius: 22px;
+  --radius: 24px;
+
+  /* the tone of the chapter you are in (ink by default) */
+  --bg: var(--ink);
+  --fg: var(--ivory);
+  --mute: #a39d92;
+  --line: rgba(242, 238, 230, 0.13);
+  --card: var(--ink-2);
+}
+.tone-paper {
+  --bg: var(--paper);
+  --fg: var(--ink);
+  --mute: #5c574f;
+  --line: rgba(14, 13, 11, 0.13);
+  --card: #faf8f3;
+}
+.tone-ink {
+  --bg: var(--ink);
+  --fg: var(--ivory);
+  --mute: #a39d92;
+  --line: rgba(242, 238, 230, 0.13);
+  --card: var(--ink-2);
 }
