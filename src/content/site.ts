@@ -34,6 +34,8 @@ export interface Service {
   title: string;
   short: string;
   text: string;
+  logos: string[]; // tool names, as the portfolio pairs them with this service
+  more: string[];
 }
 
 export const SERVICES: Service[] = [
@@ -41,6 +43,8 @@ export const SERVICES: Service[] = [
     num: "01",
     area: "Operations",
     title: "Virtual Assistance",
+    logos: ["Google Calendar", "Gmail", "Notion", "Asana"],
+    more: ["Google Calendar", "Gmail", "Google Drive", "Google Sheets", "Notion", "Zoom"],
     short: "Calendar, inbox, research and reports.",
     text: "Administrative support, calendar and inbox management, research, file organization, data entry, reports, documentation, and task coordination.",
   },
@@ -48,6 +52,8 @@ export const SERVICES: Service[] = [
     num: "02",
     area: "People",
     title: "Community Management",
+    logos: ["Discord", "Telegram", "X", "Reddit"],
+    more: ["Discord", "Telegram", "X", "Reddit", "WhatsApp", "Messenger"],
     short: "Moderation, onboarding and engagement.",
     text: "Daily moderation, member support, onboarding, community engagement, campaign coordination, feedback collection, and clear communication.",
   },
@@ -55,6 +61,8 @@ export const SERVICES: Service[] = [
     num: "03",
     area: "Presence",
     title: "Social Media Management",
+    logos: ["Instagram", "Canva", "CapCut", "TikTok"],
+    more: ["Instagram", "TikTok", "Facebook", "LinkedIn", "Canva", "Buffer"],
     short: "Content, design, scheduling and reporting.",
     text: "Content planning, graphic design, copywriting, scheduling, short-form content support, platform management, and performance reporting.",
   },
@@ -62,6 +70,8 @@ export const SERVICES: Service[] = [
     num: "04",
     area: "Ambassador",
     title: "Web3 Communities",
+    logos: ["X", "Discord", "CoinMarketCap", "Medium"],
+    more: ["X", "Discord", "CoinMarketCap", "Medium"],
     short: "Campaigns, education and user onboarding.",
     text: "Campaigns, education and user onboarding.",
   },
@@ -79,10 +89,10 @@ export const PLATFORMS = [
 ];
 
 export const WORKFLOW = [
-  { num: "01", title: "Plan", text: "Calendar and inbox management, research, content planning, and task coordination." },
-  { num: "02", title: "Create", text: "Graphic design, copywriting, short-form content support, and scheduling." },
-  { num: "03", title: "Engage", text: "Daily moderation, member support, onboarding, and campaign coordination." },
-  { num: "04", title: "Report", text: "Feedback collection, performance reporting, documentation, and clear communication." },
+  { num: "01", title: "Plan", text: "Calendar and inbox management, research, content planning, and task coordination.", logos: ["Notion", "Google Calendar", "ClickUp"] },
+  { num: "02", title: "Create", text: "Graphic design, copywriting, short-form content support, and scheduling.", logos: ["Canva", "CapCut", "ChatGPT"] },
+  { num: "03", title: "Engage", text: "Daily moderation, member support, onboarding, and campaign coordination.", logos: ["Discord", "Telegram", "X"] },
+  { num: "04", title: "Report", text: "Feedback collection, performance reporting, documentation, and clear communication.", logos: ["Google Analytics", "Google Sheets", "Google Docs"] },
 ];
 
 export interface Collaboration {
@@ -91,6 +101,7 @@ export interface Collaboration {
   tagline: [string, string];
   label: string;
   badge: string;
+  logo?: string; // the project's mark, as it appears in the portfolio's own design work
   tags: string;
   highlight: string;
   text: string;
@@ -99,6 +110,7 @@ export interface Collaboration {
 export const COLLABORATIONS: Collaboration[] = [
   {
     name: "Wowearn",
+    logo: `${import.meta.env.BASE_URL}media/logos/wowearn.webp`,
     category: "Community",
     tagline: ["Grow together.", "Earn trust."],
     label: "Ambassador program",
@@ -119,6 +131,7 @@ export const COLLABORATIONS: Collaboration[] = [
   },
   {
     name: "Dexifier",
+    logo: `${import.meta.env.BASE_URL}media/logos/dexifier.webp`,
     category: "Aggregator",
     tagline: ["Swap smarter.", "Move faster."],
     label: "300+ users invited",
@@ -129,6 +142,7 @@ export const COLLABORATIONS: Collaboration[] = [
   },
   {
     name: "LazAI",
+    logo: `${import.meta.env.BASE_URL}media/logos/lazai.webp`,
     category: "AI ecosystem",
     tagline: ["Human ideas.", "AI horizons."],
     label: "Community campaigns",
@@ -224,10 +238,10 @@ export const TESTIMONIALS = [
 ];
 
 export const CONTACTS = [
-  { label: "Email", value: "Eroldfernando012@gmail.com", href: "mailto:Eroldfernando012@gmail.com" },
-  { label: "Telegram", value: "@Mezz06", href: "https://t.me/Mezz06" },
-  { label: "X / Twitter", value: "@DCAirdrops", href: "https://x.com/DCAirdrops" },
-  { label: "Call", value: "+63 927 011 8379", href: "tel:+639270118379" },
+  { label: "Email", value: "Eroldfernando012@gmail.com", href: "mailto:Eroldfernando012@gmail.com", logo: "Gmail" },
+  { label: "Telegram", value: "@Mezz06", href: "https://t.me/Mezz06", logo: "Telegram" },
+  { label: "X / Twitter", value: "@DCAirdrops", href: "https://x.com/DCAirdrops", logo: "X" },
+  { label: "Call", value: "+63 927 011 8379", href: "tel:+639270118379", logo: "" },
 ];
 
 /* The building: one floor per section, from the lobby up to the roof. */
@@ -353,3 +367,6 @@ export const COMPOSER = {
   options: ["Virtual assistance", "Community management", "Social media", "Web3 community", "Something else"],
   marquee: ["Start a project", "Say hello"],
 };
+
+/** A tool by name (for the logo rows next to the services, the workflow steps and the contacts). */
+export const toolByName = (name: string) => TOOLKIT.find((t) => t.name === name);

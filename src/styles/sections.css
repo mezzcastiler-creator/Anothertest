@@ -2220,3 +2220,93 @@ html.has-dialog .cursor-ring[data-mode="view"] {
     transform: none;
   }
 }
+
+/* =========================================================== logos next to what they belong to */
+.logorow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
+.logorow .tool__icon {
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.3), 0 0 0 1px rgba(255, 255, 255, 0.06);
+}
+.logorow--md .tool__icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+}
+.logorow .tool__icon svg {
+  width: 58%;
+  height: 58%;
+}
+/* (a row nested in a list of cards or contacts must not take on that list's item styles) */
+ul.logorow > li {
+  display: block;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  box-shadow: none;
+  transition: transform 0.3s var(--ease);
+}
+.logorow li:hover {
+  transform: translateY(-3px);
+}
+.card__top {
+  gap: 10px;
+}
+.card__logo {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  object-fit: cover;
+  box-shadow: 0 0 0 1px var(--hair), 0 8px 18px -8px rgba(0, 0, 0, 0.7);
+  flex: none;
+}
+.card__logo--text {
+  display: grid;
+  place-items: center;
+  font-size: 11px;
+  color: var(--champagne);
+  background: linear-gradient(140deg, rgba(227, 198, 144, 0.18), rgba(22, 18, 14, 0.9));
+}
+.card__cat {
+  margin-right: auto;
+}
+.contacts__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.contacts__label .logorow {
+  margin: 0;
+}
+.contacts__phone {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  background: linear-gradient(135deg, var(--champagne), var(--gold));
+  color: var(--bg);
+  font-size: 13px;
+}
+.contacts > li {
+  grid-template-columns: 10.5em 1fr auto;
+}
+@media (max-width: 760px) {
+  .contacts > li {
+    grid-template-columns: 1fr auto;
+  }
+}
+.steps .logorow,
+.services .logorow {
+  margin-top: 8px;
+}

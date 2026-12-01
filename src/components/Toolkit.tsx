@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { TOOLKIT, TOOLKIT_COPY, type Tool } from "../content/site";
+import { TOOLKIT, TOOLKIT_COPY, toolByName, type Tool } from "../content/site";
 
 // "My digital universe": the 37 tools and platforms as app-style tiles on a slowly turning sphere. Drag or swipe
 // it to spin it (it keeps turning, then settles back to its own pace), filter tools or platforms, or lay them out
@@ -150,5 +150,21 @@ export function Toolkit({ reduced }: { reduced: boolean }) {
         </ul>
       </div>
     </div>
+  );
+}
+
+/** A row of tool logos, by name, next to the description they belong to (as the portfolio pairs them). */
+export function LogoRow({ names, size = "md" }: { names: string[]; size?: "sm" | "md" }) {
+  const tools = names.map((n) => toolByName(n)).filter((t) => t !== undefined);
+  return (
+    <ul className={`logorow logorow--${size}`} aria-label={`Tools: ${tools.map((t) => t.name).join(", ")}`}>
+      {tools.map((t) => (
+        <li key={t.name} title={t.name}>
+          <span className="tool__icon" style={{ background: t.bg ?? (t.img ? "#fff" : "#f4efe4"), boxShadow: t.edge ? `0 2px 0 ${t.edge}` : undefined }}>
+            <ToolLogo tool={t} />
+          </span>
+        </li>
+      ))}
+    </ul>
   );
 }

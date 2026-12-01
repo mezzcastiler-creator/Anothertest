@@ -1,7 +1,8 @@
 import * as THREE from "three";
 import { advance, glyphGeometry, textGeometry } from "../glyphs";
 import { PALETTE, glowMaterial, stoneMaterial } from "../materials";
-import { Spring, clamp } from "../util";
+import { Spring, clamp, sstep } from "../util";
+import { chipMaterial, type LogoAtlas } from "./logos";
 import { HOLE, LEVEL_Y } from "./building";
 import type { WorkPiece } from "../../content/site";
 
@@ -307,52 +308,218 @@ export function buildArchive(pieces: WorkPiece[], textures: Map<string, THREE.Te
 }
 
 /* ===================================================================== 2 · the studio */
-export function buildStudio(kit: Kit) {
+// Four monoliths of smoked, iridescent glass in champagne frames, one per service, each floating over a pad of light.
+// Round each one turn two rings of light and a helix of the tools that service is done with, as app icons (the
+// portfolio's own pairing of tools and services). Under the pointer a monolith lifts and its tools open out.
+const SERVICE_LIGHT = ["#f3c776", "#5fe6d2", "#ff8f86", "#9a8dff"];
+
+function padMaterial(color: THREE.ColorRepresentation) {
+  return new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    uniforms: { uC: { value: new THREE.Color(color) }, uTime: { value: 0 }, uK: { value: 0 } },
+    vertexShader: /* glsl */ `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: /* glsl */ `
+      uniform vec3 uC; uniform float uTime, uK; varying vec2 vUv;
+      void main() {
+        vec2 p = vUv * 2.0 - 1.0;
+        float r = length(p), a = atan(p.y, p.x) / 6.28318 + 0.5;
+        float outer = exp(-pow((r - 0.93) * 45.0, 2.0));
+        float mid = exp(-pow((r - 0.64) * 70.0, 2.0)) * step(0.35, fract(a * 3.0 + uTime * 0.06));
+        float ticks = step(0.82, fract(a * 72.0)) * step(0.74, r) * step(r, 0.84);
+        float sweep = pow(fract(a - uTime * 0.18), 6.0) * smoothstep(0.2, 0.9, r) * (1.0 - smoothstep(0.9, 0.95, r));
+        float glow = exp(-r * r * 3.5) * 0.4;
+        float v = (outer * 1.2 + mid * 0.8 + ticks * 0.55 + sweep * 0.35 + glow) * (1.0 - smoothstep(0.96, 1.0, r));
+        gl_FragColor = vec4(uC * v * uK, 1.0);
+      }`,
+  });
+}
+
+function beamMaterial(color: THREE.ColorRepresentation) {
+  return new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    blending: THREE.AdditiveBlending,
+    uniforms: { uC: { value: new THREE.Color(color) }, uK: { value: 0 }, uTime: { value: 0 } },
+    vertexShader: /* glsl */ `varying vec2 vUv; varying vec3 vN; varying vec3 vV;
+      void main() { vUv = uv; vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: /* glsl */ `
+      uniform vec3 uC; uniform float uK, uTime; varying vec2 vUv; varying vec3 vN; varying vec3 vV;
+      void main() {
+        float edge = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 2.0);
+        float lines = 0.75 + 0.25 * sin(vUv.y * 60.0 - uTime * 3.0);
+        float fade = (1.0 - vUv.y) * smoothstep(0.0, 0.08, vUv.y);
+        gl_FragColor = vec4(uC * (0.1 + edge * 0.5) * lines * fade * uK, 1.0);
+      }`,
+  });
+}
+
+/** The face of a monolith: light caught in the glass, the service's colour rising from below and a slow glare. */
+function sheenMaterial(color: THREE.ColorRepresentation) {
+  return new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    uniforms: { uC: { value: new THREE.Color(color) }, uK: { value: 0 }, uTime: { value: 0 } },
+    vertexShader: /* glsl */ `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: /* glsl */ `uniform vec3 uC; uniform float uK, uTime; varying vec2 vUv;
+      void main() {
+        float rise = pow(1.0 - vUv.y, 2.2) * 0.16 + 0.025;
+        float glare = exp(-pow((vUv.x * 0.8 + vUv.y * 0.55 - 0.15 - fract(uTime * 0.05) * 1.6) * 7.0, 2.0)) * 0.07;
+        float scan = 0.85 + 0.15 * sin(vUv.y * 220.0);
+        float edge = smoothstep(0.0, 0.04, vUv.x) * smoothstep(1.0, 0.96, vUv.x) * smoothstep(0.0, 0.03, vUv.y) * smoothstep(1.0, 0.97, vUv.y);
+        gl_FragColor = vec4((uC * rise * scan + vec3(0.9, 0.95, 1.0) * glare) * edge * uK, 1.0);
+      }`,
+  });
+}
+
+function haloMaterial(color: THREE.ColorRepresentation) {
+  return new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    uniforms: { uC: { value: new THREE.Color(color) }, uK: { value: 0 } },
+    vertexShader: /* glsl */ `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: /* glsl */ `uniform vec3 uC; uniform float uK; varying vec2 vUv;
+      void main() { float r = length(vUv - 0.5) * 2.0; float g = exp(-r * r * 3.2) * (1.0 - smoothstep(0.75, 1.0, r)); gl_FragColor = vec4(uC * g * 0.32 * uK, 1.0); }`,
+  });
+}
+
+export function buildStudio(kit: Kit, atlas: LogoAtlas, sets: string[][]) {
   const group = new THREE.Group();
   const y0 = LEVEL_Y[3];
-  const lacquer = stoneMaterial({ color: "#2c6563", roughness: 0.2, grain: 0.25, scale: 1.2, envMapIntensity: 1.2 }, kit.octaves);
-  const outline = new THREE.LineBasicMaterial({ color: new THREE.Color(PALETTE.lime).multiplyScalar(2.2), transparent: true, opacity: 0 });
-  const spots: [number, number, number, number, number][] = [
-    // x, y above the floor, z, size, turn
-    [-(HOLE + 4.4), 3.7, 3.15, 2.0, 0.24],
-    [-(HOLE + 5.6), 1.9, 1.0, 2.3, -0.12],
-    [-(HOLE + 4.1), 3.9, -1.25, 1.9, 0.16],
-    [-(HOLE + 5.2), 1.75, -3.35, 2.2, -0.22],
+  const W = 1.22, H = 2.7, D = 0.2;
+  const glass = new THREE.MeshPhysicalMaterial({
+    color: "#0e2124",
+    metalness: 0.25,
+    roughness: 0.08,
+    clearcoat: 1,
+    clearcoatRoughness: 0.03,
+    iridescence: 0.6,
+    iridescenceIOR: 1.45,
+    iridescenceThicknessMinimum: 220,
+    iridescenceThicknessMaximum: 600,
+    envMapIntensity: 1.7,
+  });
+  const chips = chipMaterial(atlas);
+  const shot = new THREE.Vector2(4.2, 0.6); // where the studio is seen from: the monoliths turn a little towards it
+  const spots: [number, number][] = [
+    [-(HOLE + 4.2), 3.85],
+    [-(HOLE + 5.7), 1.3],
+    [-(HOLE + 4.2), -1.3],
+    [-(HOLE + 5.7), -3.85],
   ];
-  const blocks = spots.map(([x, y, z, s, turn], i) => {
+  const blocks = spots.map(([x, z], i) => {
+    const color = SERVICE_LIGHT[i % SERVICE_LIGHT.length];
     const g = new THREE.Group();
-    g.position.set(x, y0 + y, z);
-    g.rotation.y = Math.PI / 2 + turn;
-    // teal lacquer front and back, satin graphite round the sides
-    const body = new THREE.Mesh(roundedBlock(s, s, s, 0.16), [lacquer, kit.satin]);
-    body.castShadow = body.receiveShadow = true;
+    g.position.set(x, y0 + 2.35, z);
+    const face = Math.atan2(shot.x - x, shot.y - z);
+    const body = new THREE.Mesh(roundedBlock(W, H, D, 0.1), [glass, kit.champagne]);
+    body.rotation.y = face;
+    body.castShadow = true;
     body.userData.block = i;
-    const num = new THREE.Mesh(textGeometry(`0${i + 1}`, s * 0.28, 0.05), [kit.face, kit.side]);
-    num.position.set(-s * 0.2, -s * 0.36, s / 2 + 0.005);
-    const inlay = new THREE.Mesh(new THREE.BoxGeometry(s * 0.6, 0.02, 0.02), kit.champagne);
-    inlay.position.set(0, s * 0.3, s / 2 + 0.01);
-    const lines = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(s + 0.12, s + 0.12, s + 0.12)), outline.clone());
-    g.add(body, num, inlay, lines);
-    group.add(g);
-    return { g, body, lines, base: g.position.y, size: s, lift: new Spring(150, 14), phase: i * 1.7 };
+    // on its face: the number in ivory and a seam of the service's light
+    const num = new THREE.Mesh(textGeometry(`0${i + 1}`, 0.26, 0.03), [kit.face, kit.side]);
+    num.position.set(-W / 2 + 0.17, H / 2 - 0.44, D / 2 + 0.002);
+    const seam = new THREE.Mesh(new THREE.BoxGeometry(0.022, H * 0.74, 0.012), glowMaterial(color, 1.6));
+    seam.position.set(W / 2 - 0.2, -0.08, D / 2 + 0.004);
+    const sill = new THREE.Mesh(new THREE.BoxGeometry(W * 0.62, 0.016, 0.012), glowMaterial(color, 1.25));
+    sill.position.set(-0.08, -H / 2 + 0.22, D / 2 + 0.004);
+    const sheen = new THREE.Mesh(new THREE.PlaneGeometry(W - 0.1, H - 0.1), sheenMaterial(color));
+    sheen.position.z = D / 2 + 0.003;
+    sheen.renderOrder = 2;
+    body.add(num, seam, sill, sheen);
+    // two rings of light turning round it
+    const ringA = new THREE.Mesh(new THREE.TorusGeometry(1.02, 0.011, 6, 180), glowMaterial(color, 1.7));
+    const ringB = new THREE.Mesh(new THREE.TorusGeometry(1.2, 0.007, 6, 200), glowMaterial("#f2d9a8", 1.2));
+    const ringAx = new THREE.Group(), ringBx = new THREE.Group();
+    ringA.rotation.x = Math.PI / 2;
+    ringB.rotation.x = Math.PI / 2;
+    ringAx.add(ringA);
+    ringBx.add(ringB);
+    ringAx.rotation.set(0.32, 0, 0.12);
+    ringBx.rotation.set(-0.22, 0, -0.18);
+    // the pad of light on the floor beneath, and a faint beam rising from it
+    const pad = new THREE.Mesh(new THREE.CircleGeometry(1.25, 72).rotateX(-Math.PI / 2), padMaterial(color));
+    pad.position.set(x, y0 + 0.025, z);
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.66, 0.9, 1, 48, 1, true).translate(0, 0.5, 0), beamMaterial(color));
+    beam.position.set(x, y0 + 0.03, z);
+    // the service's tools, a helix of icons round it
+    const set = sets[i] ?? [];
+    const icons = set
+      .map((name, k) => {
+        const geo = atlas.chip(name, 0.34);
+        if (!geo) return null;
+        const m = new THREE.Mesh(geo, chips);
+        const halo = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.62), haloMaterial(color));
+        halo.position.z = -0.01;
+        halo.renderOrder = 3;
+        const holder = new THREE.Group();
+        holder.add(m, halo);
+        g.add(holder);
+        const n = Math.max(2, set.length - 1);
+        return { holder, halo, a: k * 2.39996 + i, h: -0.95 + (1.9 * k) / n };
+      })
+      .filter((c) => c !== null);
+    g.add(body, ringAx, ringBx);
+    group.add(g, pad, beam);
+    return {
+      g,
+      body,
+      ringAx,
+      ringBx,
+      pad: pad.material as THREE.ShaderMaterial,
+      sheen: sheen.material as THREE.ShaderMaterial,
+      beam,
+      icons,
+      base: g.position.y,
+      size: H,
+      pin: new THREE.Vector3(0, H / 2 + 0.55, 0),
+      lift: new Spring(150, 14),
+      phase: i * 1.7,
+    };
   });
   const reveal = reveals(blocks.length);
-  function update(dt: number, time: number, hovered: number, calm: boolean) {
+  const camQ = new THREE.Quaternion();
+  function update(dt: number, time: number, hovered: number, calm: boolean, camera: THREE.Camera) {
+    camera.getWorldQuaternion(camQ);
+    const tt = calm ? 0 : time;
     blocks.forEach((b, i) => {
-      const on = i === hovered ? 1 : 0;
-      const l = b.lift.step(on, dt);
+      const l = b.lift.step(i === hovered ? 1 : 0, dt);
       const r = reveal[i].v;
-      b.g.position.y = b.base + (calm ? 0 : Math.sin(time * 0.6 + b.phase) * 0.09) + l * 0.35 - (1 - r) * 3.0;
-      b.g.scale.setScalar(0.82 + 0.18 * r);
+      b.g.position.y = b.base + Math.sin(tt * 0.6 + b.phase) * 0.07 + l * 0.28 - (1 - r) * 2.6;
+      b.g.scale.setScalar(0.85 + 0.15 * r);
       b.g.visible = r > 0.01;
-      (b.lines.material as THREE.LineBasicMaterial).opacity = clamp(l) * 0.9;
+      b.ringAx.rotation.y = tt * (0.35 + l * 0.9) + b.phase;
+      b.ringBx.rotation.y = -tt * (0.22 + l * 0.6) - b.phase;
+      b.pad.uniforms.uTime.value = tt;
+      b.sheen.uniforms.uTime.value = tt + i * 3.1;
+      b.sheen.uniforms.uK.value = r * (1 + l * 0.8);
+      b.pad.uniforms.uK.value = r * (0.85 + 0.6 * l);
+      const bm = b.beam.material as THREE.ShaderMaterial;
+      bm.uniforms.uK.value = r * (0.7 + 0.8 * l);
+      bm.uniforms.uTime.value = tt;
+      b.beam.scale.y = Math.max(0.01, b.g.position.y - (b.base - 2.35) - H / 2 - 0.05);
+      b.beam.visible = r > 0.01;
+      const radius = 1.08 + l * 0.22;
+      b.icons.forEach((c, k) => {
+        const a = c.a + tt * 0.32;
+        const show = sstep(0.35 + k * 0.06, 0.85 + k * 0.06, r);
+        c.holder.position.set(Math.cos(a) * radius, c.h * (1 + l * 0.12) + Math.sin(tt * 0.7 + k) * 0.05, Math.sin(a) * radius);
+        c.holder.quaternion.copy(camQ);
+        c.holder.scale.setScalar(Math.max(0.001, show) * (1 + l * 0.1));
+        (c.halo.material as THREE.ShaderMaterial).uniforms.uK.value = show * (0.8 + l);
+      });
     });
   }
   return { group, blocks, update, reveal };
 }
 
 /* ===================================================================== 3 · the process */
-export function buildProcess(kit: Kit) {
+export function buildProcess(kit: Kit, atlas: LogoAtlas, sets: string[][]) {
+  const chips = chipMaterial(atlas);
   const group = new THREE.Group();
   const y0 = LEVEL_Y[4];
   const zc = HOLE + 4.6;
@@ -374,6 +541,14 @@ export function buildProcess(kit: Kit) {
     const s = new THREE.Mesh(new THREE.BoxGeometry(0.035, p.y - y0, 0.035), kit.bronze);
     s.position.set(0, -(p.y - y0) / 2 - 0.62, 0);
     g.add(body, num, s);
+    // the tools of the step, as icons along the top of the card
+    (sets[i] ?? []).forEach((name, k) => {
+      const geo = atlas.chip(name, 0.3);
+      if (!geo) return;
+      const m = new THREE.Mesh(geo, chips);
+      m.position.set(0.22 + k * 0.34, 0.3, 0.092);
+      g.add(m);
+    });
     group.add(g);
     return { g, base: g.position.y, phase: i * 1.3 };
   });

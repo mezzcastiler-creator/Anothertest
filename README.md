@@ -11,14 +11,20 @@ part of the story:
 | **G** Lobby | Introduction | The MEZZANIN wordmark (ivory stone, champagne sides) rising out of a polished floor, before a deep fluted wall with a gold light cove |
 | **M** Mezzanine | About — "a steady hand behind the scenes" | The brand mark on a limestone plinth, a bronze rim and a lime arc that fills with scroll progress, before a reeded bronze wall |
 | **1** Archive | Creative output and selected collaborations | Five curated works in champagne frames with ivory mounts on limestone pedestals, under bronze picture lights, before an emerald gallery wall; hover lifts and lights a work, click opens it |
-| **2** Studio | Capabilities and toolkit | Four teal-lacquer and satin-graphite modules, one per service, that lift under the pointer, before a teal fluted wall |
-| **3** Process | Workflow | A lime path of light from "your project" through Plan, Create, Engage, Report to real momentum |
+| **2** Studio | Capabilities and toolkit | Four smoked, iridescent glass monoliths in champagne frames, one per service, each floating over a pad of light inside two turning rings, with that service's tools (their real logos, as the portfolio pairs them) circling it in a helix; under the pointer a monolith lifts and its tools open out |
+| **3** Process | Workflow | A lime path of light from "your project" through Plan, Create, Engage, Report to real momentum, each card carrying the logos of the tools used in that step |
 | **4** Records | Training and testimonials | A pale limestone stair with bronze nosings, one step per course, before an umber travertine wall |
 | **R** Rooftop | Contact | A champagne and lime halo over the open roof, under a twilight sky, that completes as you arrive |
 
-Every floor shares one architecture: polished limestone floors with bronze fascias and champagne nosings, fluted
-columns with bronze bases and capitals, coffered ceilings, smoked-glass balustrades round the void, bronze louvres
-outside, and ceiling fixtures whose beams fall through the haze. Arriving on a floor, its lights come up and its pieces
+Every floor shares one architecture: polished stone-terrazzo floors with bronze fascias and champagne nosings, fluted
+columns with bronze bases and capitals, coffered ceilings with a recessed light panel in every coffer, smoked-glass
+balustrades round the void, and ceiling fixtures whose beams fall through the haze. The building is alive: lines of
+light set into each feature wall carry that floor's colours slowly upwards, pulses of light run round the edges of the
+floors, and a ring of titanium fins outside each has a line of light that a pulse climbs now and then. The roof is a
+deck inlaid with lines of light that pulse outwards from the void. Round the tower lies a city at dusk: glass towers out
+to the horizon (lower nearby, a skyline further off) with lit windows, setbacks, spires, light crowns and beacons,
+lit streets far below, lanes of air traffic gliding round the tower, and an aurora over it all. Metal, glass and
+polished stone reflect the building itself (each floor's reflections are captured once while the preloader is up). Arriving on a floor, its lights come up and its pieces
 come in one after another (a GSAP timeline per floor, reversed when you leave); between floors the camera cranes up
 through the opening on a gentle arc.
 
@@ -36,8 +42,8 @@ posts and programme messages (with their boards), training, testimonials, and th
 composer.
 
 Everything is free and open source: React, Vite, TypeScript, three.js and GSAP, with the portfolio's own OFL typefaces
-self-hosted. No paid APIs, assets or services. The architecture, materials, light and atmosphere are procedural (no
-texture downloads); the only images are the five curated work samples (~100 KB in total).
+self-hosted. No paid APIs, assets or services. The architecture, city, materials, light and atmosphere are procedural
+(no texture downloads); the only images are the portfolio's own work samples, photos and tool logos.
 
 ## Run it
 
@@ -61,8 +67,10 @@ src/engine/index.ts          the one render loop: scroll → camera → scene �
 src/engine/rig.ts            the camera path: one shot per block of copy (SHOTS), lens shift, phone fitting
 src/engine/scroll.ts         maps the page's scroll onto the camera path (elements with data-shot="…")
 src/engine/world/            the building, the set pieces of each floor, the air (haze, light shaft, dust)
+src/engine/world/future.ts   the living layer: city, streets, air traffic, ceiling panels, wall ribbons, light chases
+src/engine/world/logos.ts    the tool logos drawn into one texture, for the logo chips in the studio and process
 src/engine/materials.ts      procedural stone, the mirrored lobby floor, letter surfaces, lines of light
-src/engine/post.ts           the lens: HDR bloom, motion "rush", vignette, grain, tone mapping
+src/engine/post.ts           the lens: HDR bloom, anamorphic streak, colour grade, motion "rush", vignette, grain
 src/engine/quality.ts        quality tiers and the frame-rate monitor
 src/engine/pins.ts           callouts pinned to 3D points, and pointer picking
 tools/extract_glyphs.py      rebuilds src/engine/data/glyphs.json from the brand display font
@@ -88,7 +96,8 @@ so it lingers on each shot. Moving copy around therefore never breaks the timing
 ## Performance and accessibility
 
 - **Adaptive quality.** Four tiers (`src/engine/quality.ts`) set resolution, multisampling, bloom, the floor mirror,
-  shadows and dust. Computers start high, tablets in the middle, phones lower. A tier that misses frames steps down
+  shadows and dust. Computers start high, tablets in the middle, phones lower (still with 4× multisampling, so
+  edges stay smooth). A tier that misses frames steps down
   and never back up. Add `?q=0` … `?q=3` to the address to fix a tier.
 - **One loop.** It renders at half rate when nothing moves, lowers resolution on slow machines, recovers from a lost
   GPU context, and draws only the floors near the camera.

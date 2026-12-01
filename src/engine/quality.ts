@@ -25,8 +25,8 @@ export interface Tier {
 export const TIERS: Tier[] = [
   { pixels: 4.2, samples: 4, bloom: 5, mirror: true, shadows: true, dust: 1800, octaves: 3, grain: true },
   { pixels: 2.6, samples: 4, bloom: 5, mirror: false, shadows: true, dust: 1300, octaves: 3, grain: true },
-  { pixels: 1.5, samples: 2, bloom: 4, mirror: false, shadows: false, dust: 800, octaves: 2, grain: true },
-  { pixels: 0.85, samples: 0, bloom: 0, mirror: false, shadows: false, dust: 450, octaves: 1, grain: false },
+  { pixels: 1.9, samples: 4, bloom: 4, mirror: false, shadows: false, dust: 800, octaves: 2, grain: true },
+  { pixels: 1.0, samples: 2, bloom: 3, mirror: false, shadows: false, dust: 450, octaves: 1, grain: false },
 ];
 
 export function initialTier(): { index: number; fixed: boolean } {

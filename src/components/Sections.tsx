@@ -3,7 +3,7 @@ import { CALENDAR, CHAT, COLLABORATIONS, COMPOSER, CONTACTS, MARQUEE, PROFILE, S
 import { Composer } from "./Composer";
 import { DesignReel, ProofGallery, type Open } from "./Galleries";
 import { Marquee } from "./Marquee";
-import { Toolkit } from "./Toolkit";
+import { LogoRow, Toolkit } from "./Toolkit";
 
 // The copy layer. Each floor of the building is one <section>; the blocks that
 // carry data-shot="…" are where the camera arrives on its shot for that block
@@ -229,6 +229,7 @@ export function Work({ onOpen }: { onOpen: Open }) {
           {COLLABORATIONS.map((c) => (
             <li key={c.name} className="card" data-reveal>
               <div className="card__top">
+                {c.logo ? <img className="card__logo" src={c.logo} alt={`${c.name} mark`} width={48} height={48} loading="lazy" /> : <span className="card__logo card__logo--text mono">{c.badge}</span>}
                 <span className="mono card__cat">{c.category}</span>
                 <span className="card__badge mono">{c.badge}</span>
               </div>
@@ -269,6 +270,7 @@ export function Capabilities({ reduced }: { reduced: boolean }) {
               </p>
               <h3>{s.title}</h3>
               <p className="body">{s.text}</p>
+              <LogoRow names={s.more} size="sm" />
             </li>
           ))}
         </ol>
@@ -350,6 +352,7 @@ export function Workflow() {
               <p className="mono steps__num">{s.num}</p>
               <h3>{s.title}</h3>
               <p className="body">{s.text}</p>
+              <LogoRow names={s.logos} size="sm" />
             </li>
           ))}
         </ol>
@@ -457,7 +460,10 @@ export function Contact({ onGo }: { onGo: Go }) {
         <ul className="contacts">
           {CONTACTS.map((c) => (
             <li key={c.label}>
-              <span className="mono contacts__label">{c.label}</span>
+              <span className="mono contacts__label">
+                {c.logo ? <LogoRow names={[c.logo]} size="sm" /> : <span className="contacts__phone" aria-hidden="true">☎</span>}
+                {c.label}
+              </span>
               <a href={c.href} target={c.href.startsWith("http") ? "_blank" : undefined} rel={c.href.startsWith("http") ? "noreferrer" : undefined}>
                 {c.value} <Arrow />
               </a>

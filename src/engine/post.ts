@@ -8,6 +8,9 @@ import type { Tier } from "./quality";
 //           pictures and laid back over, as a lens glows around lights;
 //   rush    while the camera moves fast, the picture is drawn out towards its
 //           edges and red and blue part a little, as at the rim of a lens;
+//   streak  the brightest lights also draw a faint horizontal line, as an
+//           anamorphic cinema lens does;
+//   grade   a little more colour, cool in the shadows and warm in the light;
 //   then the tone mapping (brand colours kept true), a soft vignette and a
 //   fine grain, put on at the screen's own sharpness.
 // If the GPU cannot draw into a high-range picture, the scene goes straight to
@@ -81,6 +84,8 @@ export class Post {
       uniforms: {
         tScene: { value: null },
         tBloom: { value: null },
+        tStreak: { value: null },
+        uStreak: { value: 0 },
         uBloom: { value: 0.22 },
         uTime: { value: 0 },
         uGrain: { value: 0.03 },
@@ -93,7 +98,7 @@ export class Post {
       depthWrite: false,
       fragmentShader: /* glsl */ `
         #define MZ_OCTAVES 1
-        uniform sampler2D tScene, tBloom; uniform float uBloom, uTime, uGrain, uRush, uAspect, uVignette; varying vec2 vUv;
+        uniform sampler2D tScene, tBloom, tStreak; uniform float uBloom, uStreak, uTime, uGrain, uRush, uAspect, uVignette; varying vec2 vUv;
         ${NOISE}
         void main() {
           vec2 d = vUv - 0.5;
@@ -112,6 +117,21 @@ export class Post {
             c = texture2D(tScene, vUv).rgb;
           }
           c += texture2D(tBloom, vUv).rgb * uBloom;
+          if (uStreak > 0.0) {
+            vec3 st = vec3(0.0);
+            for (int i = 1; i <= 8; i++) {
+              float o = float(i) * 0.018;
+              float w = exp(-float(i) * 0.32);
+              st += (texture2D(tStreak, vUv + vec2(o, 0.0)).rgb + texture2D(tStreak, vUv - vec2(o, 0.0)).rgb) * w;
+            }
+            c += st * vec3(0.55, 0.8, 1.0) * uStreak;
+          }
+          {
+            // the grade: a touch more colour; shadows a breath cooler, light a breath warmer
+            float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+            c = max(mix(vec3(l), c, 1.14), 0.0);
+            c *= mix(vec3(0.95, 1.0, 1.05), vec3(1.04, 1.0, 0.95), smoothstep(0.01, 0.5, l));
+          }
           c *= 1.0 - uVignette * smoothstep(0.25, 1.15, length(d * vec2(1.0, 0.92)) * 1.42);
           gl_FragColor = vec4(max(c, 0.0), 1.0);
           #include <tonemapping_fragment>
@@ -177,9 +197,13 @@ export class Post {
       }
       u.tBloom.value = acc.texture;
       u.uBloom.value = 0.26;
+      u.tStreak.value = this.down[Math.min(2, L - 1)].texture;
+      u.uStreak.value = 0.05;
     } else {
       u.tBloom.value = this.down[0].texture;
       u.uBloom.value = 0;
+      u.tStreak.value = this.down[0].texture;
+      u.uStreak.value = 0;
     }
     u.tScene.value = this.sceneRT.texture;
     u.uTime.value = time;

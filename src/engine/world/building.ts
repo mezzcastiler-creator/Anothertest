@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { mergeSimple } from "../glyphs";
-import { PALETTE, glassMaterial, glowMaterial, lobbyFloorMaterial, metalMaterial, setZoneHeights, stoneMaterial } from "../materials";
-import { rng } from "../util";
+import { PALETTE, ZONE_COLORS, glassMaterial, glowMaterial, lobbyFloorMaterial, metalMaterial, setZoneHeights, stoneMaterial } from "../materials";
+import { buildCeilingPanels, buildRibbons, buildRoofDeck, chaseMaterial, finLightMaterial, type RibbonSpec } from "./future";
 
 // The building: a tall atrium with floating floors stacked around a square void.
 // One floor per section of the site, from the lobby (G) up to the roof (R). The
@@ -9,8 +9,11 @@ import { rng } from "../util";
 // edge of the void, where the camera can see it across the empty middle, in
 // front of a feature wall in that floor's own material.
 //
-// Materials: polished limestone floors and columns, brushed bronze fascias,
-// capitals, rails and louvres, smoked glass balustrades, coffered ceilings.
+// Materials: polished limestone-terrazzo floors and fluted columns, brushed bronze
+// fascias, capitals and rails, smoked glass balustrades, coffered ceilings with a
+// recessed light panel in every coffer, lines of light set into the feature walls
+// and running round the floors' edges, and a ring of titanium fins outside, each
+// with a line of light that a pulse climbs now and then.
 
 /** Height of each floor's top surface, in order: G, M, 1, 2, 3, 4, R. */
 export const LEVEL_Y = [0, 9, 22, 35, 48, 61, 74];
@@ -72,13 +75,12 @@ function shaftGeometry(radius: number) {
 export function buildBuilding(octaves: number) {
   setZoneHeights(LEVEL_Y, THICK);
   const group = new THREE.Group();
-  const limestone = stoneMaterial({ color: "#c9bba1", roughness: 0.36, grain: 0.7, scale: 2.6, seams: 0.14, veins: 0.45, envMapIntensity: 0.75 }, octaves);
+  const limestone = stoneMaterial({ color: "#a4978a", roughness: 0.22, grain: 0.6, scale: 2.6, seams: 0.16, veins: 0.35, chips: 0.45, envMapIntensity: 1.0 }, octaves);
   const plaster = stoneMaterial({ color: "#b7aa93", roughness: 0.8, grain: 0.5, scale: 4.5 }, octaves);
   const edgeStone = stoneMaterial({ color: "#5d5246", roughness: 0.6, grain: 0.6, scale: 2.2 }, octaves);
   const shaftStone = stoneMaterial({ color: "#d2c4aa", roughness: 0.4, grain: 0.6, scale: 1.8, veins: 0.35, envMapIntensity: 0.8 }, octaves);
-  const moduleStone = stoneMaterial({ color: "#6d5f50", roughness: 0.6, grain: 1, scale: 1.6 }, octaves);
   const bronze = metalMaterial({ color: PALETTE.bronze, roughness: 0.42, brushed: 0.8, sweep: 0.35 }, octaves);
-  const darkBronze = metalMaterial({ color: "#6e4b2c", roughness: 0.5, brushed: 0.5, sweep: 0 }, octaves);
+  const titanium = metalMaterial({ color: "#3a3631", roughness: 0.3, brushed: 0.35, sweep: 0.25 }, octaves);
   const champagne = metalMaterial({ color: "#c7a46a", roughness: 0.4, brushed: 0.7, sweep: 0.35 }, octaves);
   const satin = metalMaterial({ color: "#5b5852", roughness: 0.34, brushed: 0.4, sweep: 0.3 }, octaves);
 
@@ -107,7 +109,7 @@ export function buildBuilding(octaves: number) {
   const fasciaGeo = extrudeRing(HOLE + 0.35, HOLE - 0.06, 0.44);
   const nosingGeo = extrudeRing(HOLE + 0.14, HOLE - 0.025, 0.045);
   // the roof is a terrace: darker stone, with champagne inlay lines (its seams) that read from the sky
-  const terrace = stoneMaterial({ color: "#4f463c", roughness: 0.5, grain: 0.8, scale: 2.4, seams: -1.6, veins: 0.2, envMapIntensity: 0.8 }, octaves);
+  const terrace = stoneMaterial({ color: "#3b3631", roughness: 0.32, grain: 0.8, scale: 2.4, seams: -0.9, veins: 0.2, chips: 0.4, envMapIntensity: 1.0 }, octaves);
   LEVEL_Y.forEach((y, i) => {
     if (i === 0) return;
     const m = new THREE.Mesh(slabGeo, [i === LEVEL_Y.length - 1 ? terrace : limestone, edgeStone]); // caps (top and underside), side walls
@@ -122,20 +124,21 @@ export function buildBuilding(octaves: number) {
     group.add(m, fascia, nosing);
     slabs.push(m);
   });
+  group.add(buildRoofDeck(SLAB - 0.6, HOLE + 0.4, LEVEL_Y[LEVEL_Y.length - 1] + 0.012));
 
   /* ---- Lines of light: on the inside edge of every floor (lit in lime on the floor the camera is on) and a
           fainter one round the outside ---- */
   const lineGeo = extrudeRing(HOLE + 0.002, HOLE - 0.075, 0.06);
   const outerLineGeo = extrudeRing(SLAB + 0.03, SLAB - 0.002, 0.05);
-  const outerWarm = glowMaterial("#f2dcb0", 0.6);
-  const lines: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>[] = [];
+  const lines: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>[] = [];
   LEVEL_Y.forEach((y, i) => {
     if (i === 0) return;
-    const top = new THREE.Mesh(lineGeo, glowMaterial("#f4e3c0", 1.1));
+    // pulses of light run round each edge, the upper and lower lines in opposite directions
+    const top = new THREE.Mesh(lineGeo, chaseMaterial("#f4e3c0", 1.1, 0.045, i * 0.37));
     top.position.y = y - 0.5;
-    const under = new THREE.Mesh(lineGeo, glowMaterial("#f4e3c0", 0.9));
+    const under = new THREE.Mesh(lineGeo, chaseMaterial("#f4e3c0", 0.9, -0.035, i * 0.21));
     under.position.y = y - THICK - 0.05;
-    const outer = new THREE.Mesh(outerLineGeo, outerWarm);
+    const outer = new THREE.Mesh(outerLineGeo, chaseMaterial("#f2dcb0", 0.6, 0.02, i * 0.53));
     outer.position.y = y - 0.2;
     group.add(top, under, outer);
     lines.push(top);
@@ -192,6 +195,21 @@ export function buildBuilding(octaves: number) {
   beamMats.forEach((m, i) => beams.setMatrixAt(i, m));
   beams.receiveShadow = true;
   group.add(beams);
+  // a recessed light panel in every coffer, in a warm white touched with the colour of the floor below it
+  const panelSpots: { x: number; y: number; z: number; tint: THREE.Color }[] = [];
+  const centres: number[] = [];
+  for (let c = -SLAB + 1.6; c + STEP <= SLAB - 1.6 + 1e-6; c += STEP) centres.push(c + STEP / 2);
+  const warmWhite = new THREE.Color("#fff0d8");
+  for (let i = 1; i < LEVEL_Y.length; i++) {
+    const tint = warmWhite.clone().lerp(new THREE.Color(ZONE_COLORS[i - 1]), 0.3);
+    for (const x of centres)
+      for (const z of centres) {
+        if (Math.max(Math.abs(x), Math.abs(z)) < HOLE + 1.2) continue; // over the void: no ceiling
+        panelSpots.push({ x, y: LEVEL_Y[i] - THICK - 0.015, z, tint });
+      }
+  }
+  const panels = buildCeilingPanels(panelSpots, STEP - 0.95);
+  group.add(panels.mesh);
 
   /* ---- Columns: fluted limestone shafts with bronze bases and capitals, floor to floor. Only on the diagonals
           and round the edge, so no shot looking along an axis of the building has one in its way. ---- */
@@ -267,8 +285,25 @@ export function buildBuilding(octaves: number) {
   bandArc(5, LEVEL_Y[6] - THICK - LEVEL_Y[5] - 0.35, cove, 0.04);
   bandArc(1, LEVEL_Y[2] - THICK - LEVEL_Y[1] - 0.35, cove, 0.035);
 
-  /* ---- Louvres all round the outside: brushed bronze fins that catch the light and fade into the haze ---- */
+  /* ---- Lines of light in the feature walls: colour flowing slowly up them, each washing the wall round it ---- */
+  const ribbonSpecs: RibbonSpec[] = [];
+  const ribbon = (level: number, offsets: number[], a: string, b: string, power: number) => {
+    const heading = WALL_HEADING[level]!, y0 = LEVEL_Y[level], y1 = LEVEL_Y[level + 1] - THICK;
+    offsets.forEach((o, k) => ribbonSpecs.push({ heading: heading + o, radius: WALL_R, y0: y0 + 0.25, y1: y1 - 0.75, a, b, phase: k * 1.7 + level, power }));
+  };
+  const step9 = arc / 9;
+  ribbon(0, [-0.92, -0.8, 0.8, 0.92], "#ffd79a", "#5fe6d2", 0.8); // G: champagne to aqua, at the ends of the wall
+  ribbon(1, [-0.88, -0.6, -0.3, 0.3, 0.6, 0.88], "#ffab6b", "#c58bff", 0.7); // M: amber to orchid
+  ribbon(2, [-0.86, -0.7, 0.7, 0.86], "#3df2b0", "#3fd6ff", 0.85); // 1: emerald to aqua, either side of the salon
+  ribbon(3, [-0.85, -0.55, -0.25, 0.25, 0.55, 0.85], "#4ff0ff", "#8f7bff", 0.95); // 2: aqua to violet
+  ribbon(4, [-0.8, -0.5, -0.2, 0.2, 0.5, 0.8], "#c8ff42", "#3df2b0", 0.75); // 3: lime to emerald
+  ribbon(5, [1, 3, 5, 7].map((k) => -arc / 2 + (k + 0.5) * step9), "#ffc46b", "#6bd6ff", 0.75); // 4: amber to sky, between the reveals
+  group.add(buildRibbons(ribbonSpecs).group);
+
+  /* ---- Fins all round the outside: dark titanium blades that catch the light and fade into the haze, each with a
+          line of light up its inner face that a pulse of colour climbs now and then ---- */
   const fins: THREE.Matrix4[] = [];
+  const finLights: THREE.Matrix4[] = [];
   const top = LEVEL_Y[LEVEL_Y.length - 1] + 1.2;
   for (let side = 0; side < 4; side++) {
     for (let k = -14; k <= 14; k++) {
@@ -277,24 +312,18 @@ export function buildBuilding(octaves: number) {
       const z = side < 2 ? (side === 0 ? -1 : 1) * 44 : along;
       const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), side < 2 ? 0 : Math.PI / 2);
       fins.push(new THREE.Matrix4().compose(new THREE.Vector3(x, top / 2, z), q, new THREE.Vector3(1.3, top, 0.22)));
+      // the light on the face turned to the building
+      const inward = 44 - 0.125;
+      const lx = side < 2 ? along : (side === 2 ? -1 : 1) * inward;
+      const lz = side < 2 ? (side === 0 ? -1 : 1) * inward : along;
+      finLights.push(new THREE.Matrix4().compose(new THREE.Vector3(lx, top / 2, lz), q, new THREE.Vector3(0.07, top, 0.03)));
     }
   }
-  const finMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), darkBronze, fins.length);
+  const finMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), titanium, fins.length);
   fins.forEach((m, i) => finMesh.setMatrixAt(i, m));
-  group.add(finMesh);
-
-  /* ---- Modules: blocks floating outside the building, for depth and parallax ---- */
-  const rand = rng(7);
-  const modCount = 70;
-  const modules = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), moduleStone, modCount);
-  for (let i = 0; i < modCount; i++) {
-    const a = rand() * Math.PI * 2, r = 50 + rand() * 30;
-    const s = 0.6 + rand() * 3.2;
-    const p = new THREE.Vector3(Math.cos(a) * r, -2 + rand() * 88, Math.sin(a) * r);
-    const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(rand() * 0.6, rand() * Math.PI, rand() * 0.6));
-    modules.setMatrixAt(i, new THREE.Matrix4().compose(p, q, new THREE.Vector3(s, s * (0.3 + rand() * 1.6), s * (0.5 + rand()))));
-  }
-  group.add(modules);
+  const finLightMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), finLightMaterial(), finLights.length);
+  finLights.forEach((m, i) => finLightMesh.setMatrixAt(i, m));
+  group.add(finMesh, finLightMesh);
 
   /* ---- The sky: a twilight seen above the roof and up the void. Warm charcoal low down, a champagne glow on
           the horizon, deepening to a teal-graphite overhead, with fine stars. ---- */
@@ -313,11 +342,21 @@ export function buildBuilding(octaves: number) {
         float h(vec3 p) { p = fract(p * 0.3183 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
         void main() {
           float y = vDir.y;
-          vec3 low = vec3(0.0135, 0.0118, 0.0102);        // warm charcoal, the colour of the haze
+          vec3 low = vec3(0.0112, 0.0112, 0.0118);        // charcoal, the colour of the haze
           vec3 high = vec3(0.006, 0.012, 0.016);          // teal-graphite overhead
           vec3 c = mix(low, high, smoothstep(0.0, 0.7, y));
           c += vec3(0.12, 0.085, 0.06) * exp(-abs(y - 0.03) * 9.0) * 0.5;     // a rose-champagne glow on the horizon
           c += vec3(0.02, 0.05, 0.045) * exp(-abs(y - 0.25) * 4.0) * 0.4;     // a breath of teal above it
+          {
+            // an aurora: slow curtains of emerald, aqua and violet high over the dusk
+            float az = atan(vDir.z, vDir.x);
+            float band = smoothstep(0.1, 0.32, y) * (1.0 - smoothstep(0.42, 0.8, y));
+            float curtain = 0.5 + 0.5 * sin(az * 4.0 + sin(az * 2.0 + uTime * 0.05) * 2.2 + uTime * 0.025);
+            float fine = 0.5 + 0.5 * sin(az * 41.0 + sin(az * 7.0 - uTime * 0.06) * 3.0 + y * 12.0);
+            float k = band * pow(curtain, 3.0) * (0.5 + 0.5 * fine);
+            vec3 aur = mix(vec3(0.06, 0.62, 0.42), vec3(0.42, 0.3, 0.95), smoothstep(0.18, 0.62, y));
+            c += aur * k * 0.045;
+          }
           vec3 cell = floor(vDir * 220.0);
           float s = h(cell);
           float star = step(0.9965, s) * smoothstep(0.08, 0.35, y);
@@ -336,7 +375,7 @@ export function buildBuilding(octaves: number) {
   /** How lit each floor's inner line is in lime (1 = M … 6 = R): 0 warm white, 1 lime. Set every frame. */
   function setLineLime(level: number, amount: number) {
     const m = lines[level - 1]?.material;
-    if (m) m.color.copy(warmLine).lerp(limeLine, amount);
+    if (m) (m.uniforms.uColor.value as THREE.Color).copy(warmLine).lerp(limeLine, amount);
   }
 
   return {

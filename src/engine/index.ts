@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import gsap from "gsap";
-import { DESIGNS, WORKS, type WorkPiece } from "../content/site";
+import { DESIGNS, SERVICES, WORKFLOW, WORKS, type WorkPiece } from "../content/site";
 import { PALETTE, SHARED, ZONE_COLORS, letterMaterials } from "./materials";
 import { Mirror } from "./mirror";
 import { Pins, Picker, type Pin } from "./pins";
@@ -11,6 +11,8 @@ import { ScrollMap } from "./scroll";
 import { clamp, damp, sstep } from "./util";
 import { buildAssembly } from "./world/assembly";
 import { buildAtmosphere, buildBeams, type BeamSpec } from "./world/atmosphere";
+import { TIME, buildCity, buildTraffic, setPixelScale } from "./world/future";
+import { logoAtlas } from "./world/logos";
 import { HOLE, LEVEL_Y, THICK, WALL_HEADING, WALL_R, buildBuilding } from "./world/building";
 import { buildArchive, buildEmblem, buildHalo, buildProcess, buildRecords, buildSalon, buildStudio, buildWordmark, type Kit, type Reveal } from "./world/pieces";
 
@@ -113,7 +115,7 @@ export async function createEngine(o: EngineOptions): Promise<Engine | null> {
   let tierIndex = initialTier().index;
   const fixedTier = initialTier().fixed;
   let tier = TIERS[tierIndex];
-  renderer.setClearColor("#1a1612", 1);
+  renderer.setClearColor("#151517", 1);
   renderer.toneMapping = THREE.NeutralToneMapping;
   renderer.toneMappingExposure = 1.02;
   renderer.localClippingEnabled = true;
@@ -121,8 +123,8 @@ export async function createEngine(o: EngineOptions): Promise<Engine | null> {
   renderer.shadowMap.type = THREE.PCFShadowMap;
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color("#1a1612");
-  scene.fog = new THREE.FogExp2("#1c1916", 0.0115);
+  scene.background = new THREE.Color("#151517");
+  scene.fog = new THREE.FogExp2("#18181a", 0.0115);
   scene.environment = studioEnvironment(renderer);
   scene.environmentIntensity = 0.72;
   const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 700);
@@ -151,20 +153,28 @@ export async function createEngine(o: EngineOptions): Promise<Engine | null> {
   scene.add(assembly.points);
   const emblem = buildEmblem(kit);
   scene.add(emblem.group);
-  const studio = buildStudio(kit);
+  // the tools' logos, paired with each service and each step of the workflow as the portfolio pairs them
+  const studioSets = SERVICES.map((sv) => [...new Set([...sv.logos, ...sv.more])]);
+  const atlas = logoAtlas([...studioSets.flat(), ...WORKFLOW.flatMap((w) => w.logos)]);
+  const studio = buildStudio(kit, atlas, studioSets);
   scene.add(studio.group);
-  const process = buildProcess(kit);
+  const process = buildProcess(kit, atlas, WORKFLOW.map((w) => w.logos));
   scene.add(process.group);
   const records = buildRecords(kit);
   scene.add(records.group);
   const halo = buildHalo();
   scene.add(halo.group);
+  // the city round the tower, and the air traffic gliding round it
+  const city = buildCity();
+  scene.add(city.group);
+  const traffic = buildTraffic();
+  scene.add(traffic.points);
   const air = buildAtmosphere(TIERS[0].dust);
   air.setDust(tier.dust);
   scene.add(air.group);
 
   /* ------------------------------------------------------------------ lights */
-  scene.add(new THREE.HemisphereLight("#f3e6cf", "#2a2119", 0.58));
+  scene.add(new THREE.HemisphereLight("#ece6dc", "#221e1b", 0.58));
   const sky = new THREE.DirectionalLight("#fff0d8", 2.6);
   sky.position.set(7, 118, 14);
   sky.target.position.set(0, 0, 0);
@@ -238,7 +248,9 @@ export async function createEngine(o: EngineOptions): Promise<Engine | null> {
   if (o.reducedMotion) floorTl.forEach((tl) => tl.progress(1));
   const floorBeam = (floor: number, k: number, n: number) => {
     const a = (k / Math.max(1, n)) * 0.45;
-    return sstep(a, a + 0.55, light[floor].v);
+    // (seen from above, down its axis, a cone of light would read as a blot: only from under the ceiling)
+    const under = sstep(ceiling(floor) + 2, ceiling(floor), camera.position.y);
+    return sstep(a, a + 0.55, light[floor].v) * under;
   };
 
   const rig = new Rig(SHOTS);
@@ -257,7 +269,7 @@ export async function createEngine(o: EngineOptions): Promise<Engine | null> {
   const pins: Pin[] = [
     ...studio.blocks.map((b, i) => ({
       id: `cap-${i}`,
-      world: () => tmp.copy(b.g.position).add(new THREE.Vector3(b.size * 0.5, b.size * 0.52, 0)),
+      world: () => tmp.copy(b.g.position).add(b.pin),
       at: [T("capabilities")],
     })),
     ...process.nodes.map((n, i) => ({ id: `flow-${i}`, world: () => tmp.copy(n.g.position).add(new THREE.Vector3(0, 0.95, 0)), at: [T("workflow")] })),
@@ -283,6 +295,7 @@ export async function createEngine(o: EngineOptions): Promise<Engine | null> {
     post.setSize(size.x, size.y);
     mirror.setSize(size.x, size.y);
     air.dustMat.uniforms.uScale.value = renderer.getPixelRatio();
+    setPixelScale(renderer.getPixelRatio());
     assembly.uniforms.uScale.value = renderer.getPixelRatio();
   }
   // the lobby leaves a band of free space between its headline and its copy: the wordmark is framed in it
@@ -445,6 +458,12 @@ export async function createEngine(o: EngineOptions): Promise<Engine | null> {
     process.group.visible = near(LEVEL_Y[4] + 2);
     records.group.visible = near(LEVEL_Y[5] + 2);
     halo.group.visible = near(LEVEL_Y[6] + 4, 30);
+    // the reflections of the floor the camera is on
+    if (probes.length) {
+      let pi = 0;
+      for (let i = 1; i < LEVEL_Y.length; i++) if (camY > (LEVEL_Y[i - 1] + LEVEL_Y[i]) / 2 + 1.5) pi = i;
+      if (scene.environment !== probes[pi]) scene.environment = probes[pi];
+    }
 
     // the pointer: letters rise under it in the lobby, plates turn to it in the archive, blocks lift in the studio
     const pointerOn = finePointer && !introState.running;
@@ -481,7 +500,8 @@ export async function createEngine(o: EngineOptions): Promise<Engine | null> {
     records.update();
     beams.update(camera.position, calm ? 0 : time, floorBeam);
     SHARED.uMzSweep.value = calm ? 0 : time;
-    studio.update(dt, time, hoveredBlock, calm);
+    studio.update(dt, time, hoveredBlock, calm, camera);
+    TIME.value = calm ? 20 : time;
     process.update(time, sstep(T("workflow") - 0.85, T("workflow") + 0.25, t), calm);
     halo.update(time, sstep(T("records") + 0.1, T("contact"), t), calm);
 
@@ -547,11 +567,46 @@ export async function createEngine(o: EngineOptions): Promise<Engine | null> {
   o.canvas.addEventListener(
     "webglcontextrestored",
     () => {
+      probes.length = 0;
       scene.environment = studioEnvironment(renderer);
+      scene.environmentIntensity = 0.72;
       sky.shadow.needsUpdate = true;
     },
     { signal },
   );
+
+  /* ------------------------------------------------ the building's own reflections */
+  // Each floor gets its own reflections, captured once (while the preloader is up) from the middle of the void with
+  // every piece in place: metal, glass and polished stone then mirror the real ceilings, walls, lights and city round
+  // them rather than a studio. The camera's floor picks which one is in use.
+  const probes: THREE.Texture[] = [];
+  function bakeProbes() {
+    if (tierIndex > 2 || post.direct) return;
+    const was = floorTl.map((f) => f.progress());
+    const assemblyWas = assembly.points.visible;
+    floorTl.forEach((f) => f.progress(1));
+    assembly.points.visible = false;
+    emblem.update(0.016, 0, 0.5, 0, 0, 1);
+    archive.update(0.016, -1, 0, 0);
+    salon.update(0.016, -1);
+    records.update();
+    studio.update(0.016, 0, -1, true, camera);
+    process.update(0, 1, true);
+    halo.update(0, 1, true);
+    beams.update(camera.position, 0, floorBeam);
+    const pm = new THREE.PMREMGenerator(renderer);
+    try {
+      for (let i = 0; i < LEVEL_Y.length; i++) {
+        probes.push(pm.fromScene(scene, 0, 0.4, 320, { size: 256, position: new THREE.Vector3(0, LEVEL_Y[i] + 3.2, 0) }).texture);
+      }
+    } catch {
+      probes.length = 0;
+    }
+    pm.dispose();
+    floorTl.forEach((f, i) => f.progress(was[i]));
+    assembly.points.visible = assemblyWas;
+    if (probes.length) scene.environmentIntensity = 1.0;
+  }
 
   /* --------------------------------------------------- shaders built up front */
   scroll.measure();
@@ -563,6 +618,7 @@ export async function createEngine(o: EngineOptions): Promise<Engine | null> {
   } catch {
     /* compiled on first draw instead */
   }
+  bakeProbes();
   tick();
   renderer.setAnimationLoop(loop);
   document.documentElement.dataset.tier = String(tierIndex);
@@ -608,6 +664,7 @@ export async function createEngine(o: EngineOptions): Promise<Engine | null> {
         }
       });
       scene.environment?.dispose();
+      probes.forEach((p) => p.dispose());
       renderer.dispose();
     },
   };

@@ -96,6 +96,7 @@ export interface StoneOptions {
   seams?: number; // seams every 2.4 units on horizontal faces (0: none)
   veins?: number; // fine veining, as in limestone and marble (0: none)
   bands?: number; // horizontal banding, as in travertine (0: none)
+  chips?: number; // terrazzo: fine chips of ivory, bronze and green stone set in it (0: none)
   envMapIntensity?: number;
 }
 
@@ -112,6 +113,7 @@ export function stoneMaterial(o: StoneOptions, octaves: number) {
   const seams = (o.seams ?? 0).toFixed(3);
   const veins = (o.veins ?? 0).toFixed(3);
   const bands = (o.bands ?? 0).toFixed(3);
+  const chips = (o.chips ?? 0).toFixed(3);
   m.onBeforeCompile = (sh) => {
     withWorld(sh, octaves);
     sh.fragmentShader = sh.fragmentShader
@@ -132,6 +134,18 @@ export function stoneMaterial(o: StoneOptions, octaves: number) {
           float b = mzNoise(vec3(vMzW.y * 3.1, vMzW.x * 0.05 + vMzW.z * 0.05, 0.5));
           diffuseColor.rgb *= 1.0 - ${bands} * smoothstep(0.55, 0.85, b) * 0.35;
         }
+        float mzChip = 0.0;
+        if (${chips} > 0.0) {
+          // two sizes of aggregate, their colour picked by a third noise
+          float c1 = smoothstep(0.76, 0.785, mzNoise(vMzW * 19.0 + 1.7));
+          float c2 = smoothstep(0.79, 0.815, mzNoise(vMzW * 43.0 + 9.1));
+          float pick = mzNoise(vMzW * 3.1 + 5.0);
+          vec3 chipC = pick < 0.45 ? vec3(1.1, 1.06, 1.0) : pick < 0.62 ? vec3(0.8, 0.7, 0.6) : vec3(0.78, 0.86, 0.82);
+          // (faded out where they would be smaller than a pixel, so the floor never sparkles in the distance)
+          float px = length(fwidth(vMzW));
+          mzChip = max(c1 * (1.0 - smoothstep(0.02, 0.05, px)), c2 * 0.8 * (1.0 - smoothstep(0.008, 0.02, px))) * ${chips};
+          diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * chipC, mzChip);
+        }
         {
           float up = smoothstep(0.6, 0.95, vMzN.y);
           vec2 g = abs(fract(vMzW.xz / 2.4 + 0.5) - 0.5) * 2.4;
@@ -142,10 +156,10 @@ export function stoneMaterial(o: StoneOptions, octaves: number) {
       .replace(
         "#include <roughnessmap_fragment>",
         `#include <roughnessmap_fragment>
-        roughnessFactor = clamp(roughnessFactor + (0.5 - mzG) * 0.24 * ${grain} + mzVein * 0.2, 0.06, 1.0);`,
+        roughnessFactor = clamp(roughnessFactor + (0.5 - mzG) * 0.24 * ${grain} + mzVein * 0.2 - mzChip * 0.08, 0.06, 1.0);`,
       );
   };
-  m.customProgramCacheKey = () => `mz-stone-${octaves}-${grain}-${freq}-${seams}-${veins}-${bands}`;
+  m.customProgramCacheKey = () => `mz-stone-${octaves}-${grain}-${freq}-${seams}-${veins}-${bands}-${chips}`;
   return m;
 }
 

@@ -55,7 +55,7 @@ export const SHOTS: Shot[] = [
   { name: "collabs", pos: [2.2, Y[2] + 4.4, 5.4], target: [-0.6, Y[2] + 2.0, -E - 3], fov: 46, sx: 0, sy: 0.24, lift: 0.04, fit: 0.9, level: 2 },
   { pos: [2.5, Y[2] + 6.6, -1.5], target: [-3, Y[3] - 0.8, 2], fov: 48, sx: 0, sy: 0, lift: 0, fit: 0.3, roll: 0.04, level: 2 },
   { pos: [3, Y[3] + 1.3, -0.8], target: [-10, Y[3] + 2.6, 0], fov: 44, sx: 0.06, sy: 0, lift: 0, fit: 0.4, roll: -0.015, level: 3 },
-  { name: "capabilities", pos: [4.2, Y[3] + 3.3, 0.6], target: [-E - 4.8, Y[3] + 2.9, 0.2], fov: 40, sx: 0.23, sy: 0.02, lift: 0.04, fit: 0.85, level: 3 },
+  { name: "capabilities", pos: [4.2, Y[3] + 3.3, 0.6], target: [-E - 4.8, Y[3] + 2.9, 0.45], fov: 40, sx: 0.23, sy: 0.02, lift: 0.04, fit: 0.5, level: 3 },
   { pos: [-2.4, Y[3] + 6.3, -2], target: [2, Y[4] - 0.8, 4], fov: 48, sx: 0, sy: 0, lift: 0, fit: 0.3, roll: -0.04, level: 3 },
   { pos: [-0.8, Y[4] + 1.5, -3.6], target: [0, Y[4] + 2.6, 10], fov: 47, sx: 0, sy: 0.05, lift: 0, fit: 0.4, roll: 0.015, level: 4 },
   { name: "workflow", pos: [0, Y[4] + 3.2, -3.4], target: [0, Y[4] + 2.25, E + 4.6], fov: 47, sx: 0, sy: 0.17, lift: 0.04, fit: 1, level: 4 },
@@ -70,10 +70,10 @@ export const SHOTS: Shot[] = [
 /** The opening flight: from the open sky above the roof, the camera dives down the void on a spiral, past every
     floor, and comes in low over the lobby floor to the wordmark; the path then hands over to the lobby shot. */
 const DIVE_POS = [
-  [0, 98, 15], [3.2, 80, 1.8], [-2.8, 61, 2.4], [2.4, 42, -2.4], [-1.9, 23, 2.2], [0.6, 11, 3.2], [0.4, 3.4, 7.6], [0.9, 1.15, 10.8],
+  [0, 112, 19], [3.2, 82, 2.2], [-2.8, 61, 2.4], [2.4, 42, -2.4], [-1.9, 23, 2.2], [0.6, 11, 3.2], [0.4, 3.4, 7.6], [0.9, 1.15, 10.8],
 ].map(([x, y, z]) => new THREE.Vector3(x, y, z));
 const DIVE_TARGET = [
-  [0, 72, -1], [-1.2, 60, -2.2], [1.2, 41, 1.4], [-1.1, 22, 1.2], [0.8, 6, -0.8], [0, 2.4, -0.4], [0, 1.6, 0], [0.1, 1.5, 0],
+  [0, 74, -2], [-1.2, 60, -2.2], [1.2, 41, 1.4], [-1.1, 22, 1.2], [0.8, 6, -0.8], [0, 2.4, -0.4], [0, 1.6, 0], [0.1, 1.5, 0],
 ].map(([x, y, z]) => new THREE.Vector3(x, y, z));
 const DIVE = new THREE.CatmullRomCurve3(DIVE_POS, false, "centripetal");
 const DIVE_AT = new THREE.CatmullRomCurve3(DIVE_TARGET, false, "centripetal");
